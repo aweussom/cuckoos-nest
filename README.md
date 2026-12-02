@@ -6,7 +6,7 @@ Claude Code on GitHub Copilot models. A small local bridge that speaks Anthropic
 .\claude-copilot.ps1
 ```
 
-That starts a bridge on a free localhost port, runs `claude` against it on `claude-opus-5.5`, and kills the bridge when `claude` exits.
+That starts a bridge on a free localhost port, runs `claude` against it on the newest Opus your Copilot account has, and kills the bridge when `claude` exits.
 
 ## Do you need this?
 
@@ -49,16 +49,21 @@ I've only tested this on Windows 11. The bridge itself is plain Python, but the 
 From the project you want to work on:
 
 ```powershell
-C:\cuckoos-nest\claude-copilot.cmd                                # interactive, claude-opus-5.5
-C:\cuckoos-nest\claude-copilot.cmd -BridgeModel claude-sonnet-5.5   # cheaper main model
-C:\cuckoos-nest\claude-copilot.cmd -BridgeSmallModel claude-sonnet-5.5  # model for Sonnet, Haiku and background calls
+C:\cuckoos-nest\claude-copilot.cmd                                # interactive, newest Opus
+C:\cuckoos-nest\claude-copilot.cmd -BridgeModel sonnet              # cheaper main model: newest Sonnet
+C:\cuckoos-nest\claude-copilot.cmd -BridgeModel sol                 # newest GPT Sol (gpt-6.2-sol today)
+C:\cuckoos-nest\claude-copilot.cmd -BridgeModel claude-opus-5.5     # an exact Copilot id also works
+C:\cuckoos-nest\claude-copilot.cmd -BridgeSmallModel sonnet         # model for Sonnet, Haiku and background calls
+C:\cuckoos-nest\claude-copilot.cmd -BridgeSubagentModel sonnet      # Explore and Plan subagents; "" = main model
 C:\cuckoos-nest\claude-copilot.cmd -BridgePort 8800               # first port to try (default 8790)
 C:\cuckoos-nest\claude-copilot.cmd -c                             # anything else goes to claude unchanged
 C:\cuckoos-nest\claude-copilot.cmd -p "fix the failing test"
 C:\cuckoos-nest\claude-copilot.cmd -BridgeStop                    # kill bridges left behind by a closed window
 ```
 
-Claude Code asks for Anthropic model ids. The bridge maps them: Opus to `-BridgeModel`, Sonnet and Haiku (and with them most subagents) to `-BridgeSmallModel`, which defaults to `claude-sonnet-5.5`. A model with no Copilot match, Fable for instance, gets a 400 that says so. Before 2026-11-10 it quietly got the default model, and the status line said Fable while Opus answered.
+The model flags take a family name (`opus`, `sonnet`, `haiku`, `sol`, `terra`, `luna`, `astra`, `codex`) or an exact Copilot id. A family name becomes the newest model of that family on your account when the bridge starts, so a renumbering on Copilot's side (Sonnet 5 became 5.5 on 2026-11-25) does not break the launcher. Defaults: `opus` for the main model, `sonnet` for the small model and for subagents.
+
+Claude Code asks for Anthropic model ids. The bridge maps them: the same version on Copilot if there is one (`claude-opus-5-5` to `claude-opus-5.5`), otherwise the newest of the family; Haiku-class calls go to `-BridgeSmallModel`. Claude Code's Explore and Plan subagents ask for the main model (they are defined to inherit it, and no Claude Code setting moves them through a gateway); the bridge recognises them and sends them to `-BridgeSubagentModel` instead, so a search pass is not billed at Opus rates. A model with no Copilot match, Fable for instance, gets a 400 that says so. Before 2026-11-10 it quietly got the default model, and the status line said Fable while Opus answered.
 
 `claude-copilot.cmd` runs `claude-copilot.ps1` with execution policy bypassed, so it also works from cmd and on machines where downloaded scripts are blocked. From PowerShell 7 you can call the `.ps1` directly.
 
@@ -127,7 +132,7 @@ The bridge reads `state.json` when it starts. It only trusts verdicts measured o
 
 ## Testing
 
-There are two offline tests: `tests/test_matching.py` for how requests are matched to conversations, and `tests/test_allowlist.py` for which models are let through. Everything else below talks to the live Copilot runtime and spends a few AI credits per run.
+There are three offline tests: `tests/test_matching.py` for how requests are matched to conversations, `tests/test_allowlist.py` for which models are let through, and `tests/test_models.py` for family names, model mapping and the Explore/Plan switch. Everything else below talks to the live Copilot runtime and spends a few AI credits per run.
 
 What I have run, on Windows 11 with Copilot SDK 1.0.8 and Claude Code 2.1.319, headless (`claude -p`) unless it says otherwise. On SDK 1.0.30 I have only run the pairing check and a headless run with parallel Reads, Edit and Bash, once on claude-opus-5.5 and once on gpt-6-luna:
 
@@ -148,6 +153,7 @@ Quick checks after a change:
 uv run python -m py_compile bridge.py probe_tool_order.py check_tool_order.py
 uv run python tests/test_matching.py
 uv run python tests/test_allowlist.py
+uv run python tests/test_models.py
 uv run probe_tool_order.py claude-sonnet-5.5 8 reverse
 .\claude-copilot.cmd -p "Read some file and list what is in it. Do not change anything." --allowedTools Read
 ```

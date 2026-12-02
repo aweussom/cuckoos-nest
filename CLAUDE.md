@@ -52,12 +52,14 @@ uv sync --frozen
 uv run python -m py_compile bridge.py probe_tool_order.py check_tool_order.py
 uv run python tests/test_matching.py                   # offline, no credits
 uv run python tests/test_allowlist.py                  # offline, no credits
+uv run python tests/test_models.py                     # offline, no credits
 uv run probe_tool_order.py claude-sonnet-5.5 8 reverse   # live, a few Copilot credits
 .\claude-copilot.ps1 -p "Reply with the single word READY."
 ```
 
-`tests/test_matching.py` (conversation matching with fake conversations)
-and `tests/test_allowlist.py` (verdicts against prefixes) are the offline
+`tests/test_matching.py` (conversation matching with fake conversations),
+`tests/test_allowlist.py` (verdicts against prefixes) and
+`tests/test_models.py` (families, id mapping, Explore/Plan) are the offline
 tests. Every other check above talks to the live Copilot
 runtime and spends AI credits. A change to `bridge.py` is validated by a
 `claude-copilot.ps1 -p` run that uses tools (Read, Edit, Bash), then checking

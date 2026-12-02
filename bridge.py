@@ -39,6 +39,7 @@ import json
 import logging
 import os
 import queue
+import re
 import sys
 import threading
 import time
@@ -494,22 +495,85 @@ def normalize_messages(messages):
     return out
 
 
+# A family is a model line Copilot keeps renumbering: claude-<family>-<version>
+# and gpt-<version>-<family>. Copilot dropped claude-sonnet-5 for
+# claude-sonnet-5.5 [OBSERVED 2026-11-25] and every hard-coded id broke, so
+# options and Claude Code's family names resolve to the newest of the family
+# instead. Variants with a suffix (claude-opus-4.8-fast) are not the family.
+CLAUDE_FAMILY_ID = re.compile(r"^claude-(?P<family>[a-z]+)-(?P<version>\d+(?:\.\d+)*)$")
+GPT_FAMILY_ID = re.compile(r"^gpt-(?P<version>\d+(?:\.\d+)*)-(?P<family>[a-z]+)$")
+
+
+def model_family(model_id):
+    """(family, version tuple) for a family member, else None."""
+    match = CLAUDE_FAMILY_ID.match(model_id) or GPT_FAMILY_ID.match(model_id)
+    if match is None:
+        return None
+    version = tuple(int(part) for part in match.group("version").split("."))
+    return match.group("family"), version
+
+
+def newest_in_family(family, models):
+    """The highest-numbered model of the family that the pairing allowlist
+    lets in, or None."""
+    members = []
+    for model_id in models:
+        parsed = model_family(model_id)
+        if parsed is not None and parsed[0] == family:
+            members.append((parsed[1], model_id))
+    members.sort(reverse=True)
+    for _version, model_id in members:
+        reason = pairing_refusal(model_id)
+        if reason is None:
+            return model_id
+        log.info("family %s: skipping %s, refused: %s", family, model_id, reason)
+    return None
+
+
+def resolve_model_option(name, value, models):
+    """An option is an exact Copilot id or a family name (opus, sonnet, sol,
+    ...). Returns the Copilot id; exits when there is none."""
+    if value in models:
+        return value
+    newest = newest_in_family(value, models)
+    if newest is None:
+        raise SystemExit(f"{name} {value!r}: neither a model nor a family Copilot offers; "
+                         f"have {sorted(models)}")
+    log.info("%s %s resolves to %s, the newest of its family on this account", name, value, newest)
+    return newest
+
+
+def anthropic_id_to_copilot(requested):
+    """claude-opus-5-5 -> claude-opus-5.5, when Copilot has that exact one."""
+    match = re.match(r"^(claude-[a-z]+)-(\d+)-(\d+)(?:-\d{8})?$", requested)
+    if match is None:
+        return None
+    candidate = f"{match.group(1)}-{match.group(2)}.{match.group(3)}"
+    if candidate in COPILOT_MODELS:
+        return candidate
+    return None
+
+
 def pick_model(requested):
-    """Claude Code asks for Anthropic ids (subagents use claude-sonnet-5-5
-    whatever ANTHROPIC_MODEL says). Map families to what Copilot offers."""
+    """Claude Code asks for Anthropic ids. The same version on Copilot wins;
+    otherwise the newest model of the family. Haiku-class calls go to the
+    small model."""
     requested = requested or ""
     if requested in COPILOT_MODELS:
         return requested
     if "haiku" in requested:
         return SMALL_MODEL
-    # Copilot dropped claude-sonnet-5 for claude-sonnet-5.5 [OBSERVED 2026-11-25];
-    # take the newer one first and keep the old name for accounts that still have it.
-    if "sonnet" in requested and "claude-sonnet-5.5" in COPILOT_MODELS:
-        return "claude-sonnet-5.5"
-    if "sonnet" in requested and "claude-sonnet-5" in COPILOT_MODELS:
-        return "claude-sonnet-5"
-    if "opus" in requested and "claude-opus-5.5" in COPILOT_MODELS:
-        return "claude-opus-5.5"
+    same_version = anthropic_id_to_copilot(requested)
+    if same_version is not None:
+        return same_version
+    for family in ("opus", "sonnet"):
+        if family not in requested:
+            continue
+        newest = newest_in_family(family, COPILOT_MODELS)
+        if newest is not None:
+            log.info("%s has no same-version model on Copilot; using %s, the newest %s",
+                     requested, newest, family)
+            return newest
     if not requested:
         log.info("no model in request, using default %s", DEFAULT_MODEL)
         return DEFAULT_MODEL
@@ -518,6 +582,32 @@ def pick_model(requested):
     usable = sorted(m for m in COPILOT_MODELS if pairing_refusal(m) is None)
     raise ValueError(f"model {requested!r} has no Copilot equivalent on this bridge "
                      f"(usable here: {', '.join(usable)}). Pick another model with /model.")
+
+
+# Claude Code's built-in Explore and Plan subagents declare model "inherit",
+# so they run on the main model: on Opus, every search pass at Opus rates.
+# CLAUDE_CODE_SUBAGENT_MODEL(_FORCE) does not move them through the bridge
+# (TODONT.md, Claude Code 2.1.334). Their requests carry Claude Code's
+# cc_is_subagent=true in the billing block and open with a fixed identity
+# line [OBSERVED 2026-12-02, dumps; the Explore line is magpie's]. Both must
+# match; custom agents keep the model they ask for. If Claude Code changes
+# the strings, nothing matches and they inherit again, as before.
+SUBAGENT_MODEL = None
+SUBAGENT_MARKER = "cc_is_subagent=true"
+INHERITING_SUBAGENTS = {
+    "Explore": "You are a file search specialist for Claude Code",
+    "Plan": "You are a software architect and planning specialist for Claude Code",
+}
+
+
+def inheriting_subagent(system):
+    """'Explore' or 'Plan' when the system prompt is theirs, else None."""
+    if SUBAGENT_MARKER not in system:
+        return None
+    for name, identity in INHERITING_SUBAGENTS.items():
+        if identity in system:
+            return name
+    return None
 
 
 # Model families whose parallel tool results pair by id in the Copilot
@@ -606,8 +696,12 @@ def plan_request(body):
     """Decide which conversation serves this call and how to kick it.
     Returns (conv, start_fn, path_label)."""
     model = pick_model(body.get("model"))
-    require_verified(model)
     system = system_text(body.get("system"))
+    subagent = inheriting_subagent(system)
+    if subagent is not None and SUBAGENT_MODEL and model != SUBAGENT_MODEL:
+        log.info("%s subagent asked for %s; sending it to %s (--subagent-model)", subagent, model, SUBAGENT_MODEL)
+        model = SUBAGENT_MODEL
+    require_verified(model)
     tools = body.get("tools") or []
     # Server tools (web_search_20250305 and kin) run on Anthropic's side.
     # Passed on as plain tools they came back as "0 searches" with no error
@@ -891,6 +985,13 @@ def count_tokens():
     return jsonify({"input_tokens": n})
 
 
+@app.get("/bridge/models")
+def bridge_models():
+    """The Copilot ids the options resolved to; the launcher hands them to
+    Claude Code, which cannot take a family name like "sol"."""
+    return jsonify({"default": DEFAULT_MODEL, "small": SMALL_MODEL, "subagent": SUBAGENT_MODEL})
+
+
 @app.get("/v1/models")
 def models():
     return jsonify({"data": [{"id": m, "type": "model", "display_name": m} for m in sorted(COPILOT_MODELS)],
@@ -923,14 +1024,18 @@ def relocate_runtime_for_store_python():
 
 
 def main():
-    global LOOP, CLIENT, DEFAULT_MODEL, SMALL_MODEL, COPILOT_MODELS
+    global LOOP, CLIENT, DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL, COPILOT_MODELS
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--host", default="127.0.0.1",
                     help="loopback only: 127.0.0.1, ::1 or localhost")
-    ap.add_argument("--model", default="claude-opus-5.5")
-    ap.add_argument("--small-model", default="claude-sonnet-5.5",
-                    help="for Claude Code's haiku-class calls (titles, summaries)")
+    ap.add_argument("--model", default="opus",
+                    help="a Copilot id, or a family (opus, sonnet, sol, ...) for its newest model")
+    ap.add_argument("--small-model", default="sonnet",
+                    help="for Claude Code's haiku-class calls (titles, summaries); id or family")
+    ap.add_argument("--subagent-model", default="sonnet",
+                    help="for the Explore and Plan subagents, which would inherit the main model; "
+                         "id or family, empty to let them inherit")
     args = ap.parse_args()
     # This endpoint hands out tool calls that Claude Code executes on its own
     # machine. The token keeps out local callers that do not have it; the LAN
@@ -942,13 +1047,7 @@ def main():
         raise SystemExit("BRIDGE_TOKEN is not set. The bridge refuses to run without a token: "
                          "set BRIDGE_TOKEN=<random> here and ANTHROPIC_AUTH_TOKEN=<same> for claude "
                          "(claude-copilot.ps1 does both)")
-    DEFAULT_MODEL, SMALL_MODEL = args.model, args.small_model
     load_pairing_verdicts()
-    for name in (DEFAULT_MODEL, SMALL_MODEL):
-        try:
-            require_verified(name)
-        except ValueError as e:
-            raise SystemExit(f"--model/--small-model: {e}")
 
     LOOP = asyncio.new_event_loop()
     threading.Thread(target=LOOP.run_forever, daemon=True, name="copilot-sdk-loop").start()
@@ -958,10 +1057,22 @@ def main():
     run_async(CLIENT.start(), timeout=600)
     ml = run_async(CLIENT.rpc.models.list(ModelsListRequest()), timeout=30)
     COPILOT_MODELS = {m.id for m in ml.models}
-    for name in (DEFAULT_MODEL, SMALL_MODEL):
-        if name not in COPILOT_MODELS:
-            raise SystemExit(f"model {name!r} not offered by Copilot; have {sorted(COPILOT_MODELS)}")
-    log.info("bridge on http://%s:%d, default=%s small=%s", args.host, args.port, DEFAULT_MODEL, SMALL_MODEL)
+    # Resolved against the account's list, so a family name follows Copilot's
+    # renumbering. Checked against the allowlist after resolving.
+    DEFAULT_MODEL = resolve_model_option("--model", args.model, COPILOT_MODELS)
+    SMALL_MODEL = resolve_model_option("--small-model", args.small_model, COPILOT_MODELS)
+    if args.subagent_model:
+        SUBAGENT_MODEL = resolve_model_option("--subagent-model", args.subagent_model, COPILOT_MODELS)
+    for name, model in (("--model", DEFAULT_MODEL), ("--small-model", SMALL_MODEL),
+                        ("--subagent-model", SUBAGENT_MODEL)):
+        if model is None:
+            continue
+        try:
+            require_verified(model)
+        except ValueError as e:
+            raise SystemExit(f"{name}: {e}")
+    log.info("bridge on http://%s:%d, default=%s small=%s subagent=%s", args.host, args.port,
+             DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL or "(inherit)")
     app.run(host=args.host, port=args.port, threaded=True)
 
 

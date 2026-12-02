@@ -2,8 +2,10 @@
 # Run Claude Code on GitHub Copilot models through bridge.py.
 # Background and measurements: docs/FEASIBILITY-2026-11-09.md.
 #
-#   .\claude-copilot.ps1                        # interactive claude on claude-opus-5.5
-#   .\claude-copilot.ps1 -BridgeModel claude-sonnet-5.5
+#   .\claude-copilot.ps1                        # interactive claude on the newest Opus
+#   .\claude-copilot.ps1 -BridgeModel sol       # a family: its newest model on Copilot
+#   .\claude-copilot.ps1 -BridgeModel claude-opus-5.5   # or an exact Copilot id
+#   .\claude-copilot.ps1 -BridgeSubagentModel ""        # Explore/Plan inherit the main model
 #   .\claude-copilot.ps1 -c                     # everything else goes to claude as-is
 #   .\claude-copilot.ps1 -p "fix the tests"
 #   .\claude-copilot.ps1 -BridgeStop            # kill bridges orphaned by a closed window
@@ -26,8 +28,13 @@
 # short flags (-p, -c, -d, -v) get eaten. So $args is parsed by hand: the
 # -Bridge* flags are ours, everything else goes to claude untouched.
 $BridgePort = 8790
-$BridgeModel = "claude-opus-5.5"
-$BridgeSmallModel = "claude-sonnet-5.5"
+# Family names (opus, sonnet, sol, ...) resolve in the bridge to the newest
+# model of the family the account has; Copilot renumbers them (sonnet-5 went
+# away on 2026-11-25). An exact Copilot id works too.
+$BridgeModel = "opus"
+$BridgeSmallModel = "sonnet"
+# Explore and Plan would inherit the main model; "" lets them.
+$BridgeSubagentModel = "sonnet"
 $BridgeStop = $false
 $ClaudeArgs = @()
 $i = 0
@@ -45,6 +52,11 @@ while ($i -lt $args.Count) {
     }
     if ($a -ieq '-BridgeSmallModel') {
         $BridgeSmallModel = [string]$args[$i + 1]
+        $i += 2
+        continue
+    }
+    if ($a -ieq '-BridgeSubagentModel') {
+        $BridgeSubagentModel = [string]$args[$i + 1]
         $i += 2
         continue
     }
@@ -214,7 +226,7 @@ $tokenBytes = [byte[]]::new(32)
 $token = [Convert]::ToHexString($tokenBytes)
 $authHeader = @{ Authorization = "Bearer $token" }
 
-Write-Host "Starting harness bridge on $baseUrl (model $BridgeModel, small $BridgeSmallModel), expecting it up within ~30 s"
+Write-Host "Starting harness bridge on $baseUrl (model $BridgeModel, small $BridgeSmallModel, subagents $BridgeSubagentModel), expecting it up within ~30 s"
 Write-Host "  log: $log"
 # Start-Process passes this process's environment on. Set the token only
 # around the call, so it does not stay in the caller's session.
@@ -222,7 +234,7 @@ $env:BRIDGE_TOKEN = $token
 try {
     $proc = Start-Process -FilePath $python -WindowStyle Hidden -PassThru `
         -WorkingDirectory $PSScriptRoot `
-        -ArgumentList @((Join-Path $PSScriptRoot 'bridge.py'), '--port', $port, '--model', $BridgeModel, '--small-model', $BridgeSmallModel) `
+        -ArgumentList @((Join-Path $PSScriptRoot 'bridge.py'), '--port', $port, '--model', $BridgeModel, '--small-model', $BridgeSmallModel, '--subagent-model', "`"$BridgeSubagentModel`"") `
         -RedirectStandardError $log -RedirectStandardOutput "$log.out"
 } catch {
     Remove-Item $pidFile -ErrorAction SilentlyContinue
@@ -261,6 +273,13 @@ try {
         Start-Sleep -Milliseconds 500
     }
     Write-Host "Harness bridge up (pid $($proc.Id))."
+    # Claude Code needs model ids, not family names: take what the bridge
+    # resolved them to.
+    $resolved = Invoke-RestMethod -Uri "$baseUrl/bridge/models" -Headers $authHeader -TimeoutSec 5
+    $BridgeModel = [string]$resolved.default
+    $BridgeSmallModel = [string]$resolved.small
+    $subagentShown = if ($resolved.subagent) { [string]$resolved.subagent } else { 'inherit the main model' }
+    Write-Host "Models: main $BridgeModel, small $BridgeSmallModel, Explore/Plan $subagentShown"
 
     # Environment for this claude process only, restored in finally. A cloud
     # provider switch would make Claude Code ignore ANTHROPIC_BASE_URL, and a

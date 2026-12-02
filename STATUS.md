@@ -9,8 +9,11 @@ WebSearch cannot work through the bridge. Auto mode works with the
 client-side classifier, which the launcher turns on.
 
 Copilot dropped `claude-sonnet-5` for `claude-sonnet-5.5` [OBSERVED
-2026-11-25]; the defaults, `pick_model` and the check's control moved to
-5.5. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
+2026-11-25]. Since 2026-12-02 the model options take a family name
+(`opus`, `sonnet`, `sol`, ...) that resolves to the newest model of the
+family when the bridge starts, and the defaults are `opus`, `sonnet` and
+`sonnet`. Explore and Plan subagents go to `--subagent-model` instead of
+the main model. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
 Everything below that names `claude-sonnet-5` was measured on that model
 and has not been rerun on 5.5.
 
@@ -192,7 +195,25 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   name), ~142,000 characters of system prompt each. Log `fresh`, `resume`,
   `continue`; no `fresh-flattened`. The launcher's banner said
   "model claude-opus-5.5" although `--model gpt-6-luna` was passed: the
-  banner shows the bridge default, not what claude asks for.
+  banner shows the bridge default, not what claude asks for. (It now
+  prints the resolved models after the bridge is up.)
+- `CLAUDE_CODE_SUBAGENT_MODEL(_FORCE)` does not move Explore or Plan
+  through the bridge (TODONT). Request dumps of a Plan run [OBSERVED
+  2026-12-02, Claude Code 2.1.334]: its requests carry `cc_is_subagent=true`
+  in the billing block and "You are a software architect and planning
+  specialist for Claude Code"; the main session and the classifier carry
+  neither.
+- Family names and the Explore/Plan switch, headless, Claude Code 2.1.334
+  [OBSERVED 2026-12-02, log bridge-2026-12-02-215215-8790]:
+  `-BridgeModel luna` resolved to gpt-6-luna, `sonnet` to
+  claude-sonnet-5.5 for small and subagent; the launcher passed the
+  resolved ids to claude. Two Explore subagents were logged "Explore
+  subagent asked for gpt-6-luna; sending it to claude-sonnet-5.5" on every
+  request, fresh and resume, and ran Grep and SubagentHandback; the main
+  session stayed on gpt-6-luna through Agent, Bash and ToolSearch, no
+  `fresh-flattened`. The Explore identity line is magpie's and matched
+  here; Plan's matched in the dump but has not run through the switch.
+  `tests/test_models.py` (offline) passes.
 
 ## Not verified
 
@@ -261,10 +282,6 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     interjection) is appended to the first tool result, so the model
     cannot tell it from file content. Copilot limit; belongs in README
     Limits, maybe with a marker tag.
-  - `pick_model` maps sonnet/opus to hard-coded ids, not `--model` /
-    `--small-model`. Those ids broke when Copilot renamed Sonnet
-    (2026-11-25); the defaults did too. Its docstring says subagents ask
-    for Sonnet, which is wrong for Explore and Plan [OBSERVED 2026-12-02].
   - `bridge.py` imports private SDK modules (`copilot._mode`,
     `copilot._cli_version`); an SDK upgrade must check them first. Both
     were there in 1.0.30 [OBSERVED 2026-11-10].
