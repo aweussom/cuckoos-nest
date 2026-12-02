@@ -20,11 +20,16 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       tools run are in STATUS.md. If both are clean: merge, and copy its
       `logs/tool-order/state-cli-1.0.112.json` over `state.json` (the bridge only trusts
       verdicts for the CLI it runs).
-- [ ] **Sol against Opus on real tasks.** The toy task says Sol costs ~60%
-      of Opus and uses *more* tokens, not fewer. Asked the
-      cloud-and-local-coding-harness session for demanding tasks through
-      the bridge; see what came back. If Sol holds, consider `sol` as the
-      default main model.
+- [x] **Sol against Opus on real tasks.** Done 2026-12-02 (STATUS): Opus
+      8/8 for $7.08, Sol 6/8 for $6.18 with 2.6x the tokens. Opus stays
+      the default.
+- [ ] **The classifier never hits the cache.** Every Sonnet classifier call
+      in the 16 benchmark runs had cache_read=0, and they were 20% of the
+      Opus total. In November the second classifier run read 47,718 from
+      the cache (STATUS). Find out what changed: the bridge makes and
+      closes a Copilot session per tool-less request, the transcript
+      grows each call, or the usage numbers for one-shot calls are wrong.
+      Copilot's billing page for the day would settle the last one.
 - [ ] **Auto mode classifier cost on GPT.** With `-BridgeSmallModel sol`
       each check logged 30,781 uncached input tokens (~$0.06) and no cache
       read. Check whether that is real (Copilot's billing page for the

@@ -241,6 +241,25 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   pin change is commit 49dd9dd on local branch `try/sdk-1.0.35`, not
   merged; its verdicts are saved as `logs/tool-order/state-cli-1.0.112.json`
   (copy over state.json when merging).
+- Opus 5.5 against Sol 6.2 on real tasks [OBSERVED 2026-12-02, SDK 1.0.30,
+  Claude Code 2.1.334]: four NoLlama fixes graded by the owner's tests
+  (three where the instruction is only the user's report, in a ~5,000-line
+  file; one diagnosed concurrency fix), 2 runs per model, run by the
+  cloud-and-local-coding-harness session through `claude-copilot.ps1 -p`
+  (rows in its `results/harbor-nl1-bridge.jsonl`). Cost from the bridge
+  logs at list prices:
+  - Opus: 8 of 8 passed, $7.08, 7.0 M tokens, 1,468 s.
+  - Sol: 6 of 8 (both raw-reload-503 runs failed), $6.18, 18.6 M tokens,
+    2,020 s. Per passed task Sol was dearer ($1.03 against $0.89).
+  - Sol made 22 to 70 model calls per task, Opus 11 to 27; Sol had 35k to
+    110k uncached input per run, Opus under 60.
+  - No `fresh-flattened` in any of the 16 logs.
+  - The Sonnet calls (auto mode classifier, subagents off) showed
+    cache_read=0 every time, 6k to 183k cache write per run, $0.02 to $0.46
+    a run: $1.45, 20% of the Opus total [usage of one-shot calls has been
+    wrong before; consistent here].
+  Through Claude Code, Sol is not the cheaper choice. How it does in its
+  own harness was not measured here.
 
 ## Not verified
 
