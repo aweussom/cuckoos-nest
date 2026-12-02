@@ -18,7 +18,7 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
 - [ ] **Decide the SDK bump to 1.0.35** (CLI 1.0.112). Branch
       `try/sdk-1.0.35` has the pin change. Its pairing check and a
       tools run are in STATUS.md. If both are clean: merge, and copy its
-      `logs/tool-order/state.json` verdicts (the bridge only trusts
+      `logs/tool-order/state-cli-1.0.112.json` over `state.json` (the bridge only trusts
       verdicts for the CLI it runs).
 - [ ] **Sol against Opus on real tasks.** The toy task says Sol costs ~60%
       of Opus and uses *more* tokens, not fewer. Asked the

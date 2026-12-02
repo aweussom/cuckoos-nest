@@ -239,8 +239,8 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   subagent (moved to claude-sonnet-5.5) passed, no `fresh-flattened`.
   `check_tool_order.py` on it: all 9 models ok 5 of 5 on CLI 1.0.112. The
   pin change is commit 49dd9dd on local branch `try/sdk-1.0.35`, not
-  merged; its verdicts are in that worktree's `logs/tool-order/state.json`
-  (scratchpad, not kept).
+  merged; its verdicts are saved as `logs/tool-order/state-cli-1.0.112.json`
+  (copy over state.json when merging).
 
 ## Not verified
 
