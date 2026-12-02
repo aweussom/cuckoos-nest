@@ -20,9 +20,10 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       tools run are in STATUS.md. If both are clean: merge, and copy its
       `logs/tool-order/state-cli-1.0.112.json` over `state.json` (the bridge only trusts
       verdicts for the CLI it runs).
-- [x] **Sol against Opus on real tasks.** Done 2026-12-02 (STATUS): Opus
-      8/8 for $7.08, Sol 6/8 for $6.18 with 2.6x the tokens. Opus stays
-      the default.
+- [ ] **Default main model: Opus or Sol?** Measured 2026-12-02 (STATUS):
+      both 8/8 on four real NoLlama fixes; Opus $7.08 and 1,468 s, Sol
+      $6.18 and 2,020 s with 2.6x the tokens. Sol is 13% cheaper and
+      slower. Your call; two runs per task is thin.
 - [ ] **The classifier never hits the cache.** Every Sonnet classifier call
       in the 16 benchmark runs had cache_read=0, and they were 20% of the
       Opus total. In November the second classifier run read 47,718 from

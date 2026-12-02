@@ -249,8 +249,13 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   (rows in its `results/harbor-nl1-bridge.jsonl`). Cost from the bridge
   logs at list prices:
   - Opus: 8 of 8 passed, $7.08, 7.0 M tokens, 1,468 s.
-  - Sol: 6 of 8 (both raw-reload-503 runs failed), $6.18, 18.6 M tokens,
-    2,020 s. Per passed task Sol was dearer ($1.03 against $0.89).
+  - Sol: 8 of 8, $6.18, 18.6 M tokens, 2,020 s. $0.77 per passed task
+    against Opus's $0.89. Both raw-reload-503 runs were first graded as
+    failures; the grader required the status name of the owner's own fix
+    (`idle_unloaded`), and Sol's fix (status `error` with a retry, slot
+    still served) is valid. The grader was relaxed and rechecked against
+    the code before and after the owner's fix and all attempts; those two
+    rows carry a `regraded` field.
   - Sol made 22 to 70 model calls per task, Opus 11 to 27; Sol had 35k to
     110k uncached input per run, Opus under 60.
   - No `fresh-flattened` in any of the 16 logs.
@@ -258,8 +263,10 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     cache_read=0 every time, 6k to 183k cache write per run, $0.02 to $0.46
     a run: $1.45, 20% of the Opus total [usage of one-shot calls has been
     wrong before; consistent here].
-  Through Claude Code, Sol is not the cheaper choice. How it does in its
-  own harness was not measured here.
+  Through Claude Code, Sol was 13% cheaper in total but used 2.6x the
+  tokens and 1.4x the time. "Far fewer tokens" did not hold here; the
+  saving is its half price. How it does in its own harness was not
+  measured here.
 
 ## Not verified
 
