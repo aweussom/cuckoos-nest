@@ -237,7 +237,10 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   private imports resolve, offline tests pass, and a headless run with
   parallel Read, Read and Agent, two parallel Edits, Bash and an Explore
   subagent (moved to claude-sonnet-5.5) passed, no `fresh-flattened`.
-  `check_tool_order.py` on it: see below if present, else not finished.
+  `check_tool_order.py` on it: all 9 models ok 5 of 5 on CLI 1.0.112. The
+  pin change is commit 49dd9dd on local branch `try/sdk-1.0.35`, not
+  merged; its verdicts are in that worktree's `logs/tool-order/state.json`
+  (scratchpad, not kept).
 
 ## Not verified
 
