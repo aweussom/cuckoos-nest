@@ -10,7 +10,7 @@ dependencies = [
     # two private modules, validated on exactly this version (STATUS.md).
     # After a bump: run check_tool_order.py and a claude-copilot.ps1 -p run
     # that uses tools.
-    "github-copilot-sdk==1.0.30",
+    "github-copilot-sdk==1.0.35",
     "flask>=3.1",
 ]
 

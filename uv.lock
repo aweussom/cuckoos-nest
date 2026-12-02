@@ -63,7 +63,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "flask", specifier = ">=3.1" },
-    { name = "github-copilot-sdk", specifier = "==1.0.30" },
+    { name = "github-copilot-sdk", specifier = "==1.0.35" },
 ]
 
 [[package]]
@@ -85,7 +85,7 @@ wheels = [
 
 [[package]]
 name = "github-copilot-sdk"
-version = "1.0.30"
+version = "1.0.35"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -93,7 +93,7 @@ dependencies = [
     { name = "python-dateutil" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/df/5054eb8b21d5040ae2207cd78496545e50b7634faab584ae79cfc8f519e8/github_copilot_sdk-1.0.30-py3-none-any.whl", hash = "sha256:277693fc813dc41c2cdae04362732454d1369c92df5336f2c431a11719748227", size = 1045178, upload-time = "2026-11-09T16:30:03.448Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/1a/9da1f7dcf98bdbe842ce947e91aa16b597081b000d4c97be47073ba5d2a8/github_copilot_sdk-1.0.35-py3-none-any.whl", hash = "sha256:a13f2f791e8531e298d7e2b3e04d0232a10b45c9cd4036bcd83c3d69fd94f29a", size = 1116512, upload-time = "2026-11-18T23:07:11.335Z" },
 ]
 
 [[package]]
