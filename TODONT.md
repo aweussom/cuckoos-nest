@@ -61,6 +61,29 @@ never broken. The verdict is `ok` now, and a repair reads as broken -> ok
 in the mail's Was/Now columns. The mail also lists each run and says what
 `inconclusive` covers; the first one did neither.
 
+## Calling Copilot's API directly instead of the SDK
+
+Considered, not built. Copilot serves Claude models on Anthropic's own
+`/v1/messages` (each model's `supported_endpoints` in Copilot's `/models`)
+[DOCUMENTED magpie internal/provider/account.go, copilotAPIs; not measured
+here]. Passing Claude Code's requests straight through would remove most
+of `bridge.py`: parked tool calls, conversation matching,
+`fresh-flattened`, stop-sequence cutting, the wrong usage numbers.
+
+Verdict: no. There is no official client for that API. Magpie reaches it
+by sending an editor's headers (`Editor-Version: vscode/...`) or the
+Copilot CLI's (`Copilot-Integration-Id: copilot-developer-cli`) with the
+token the CLI's login keeps. It records GitHub refusing accounts with a 403
+"Resource not accessible by integration. For more on scraping GitHub ...
+Terms of Service", and GitHub suspending Copilot for scripted use
+[DOCUMENTED magpie internal/provider/copilot_tos.go, citing copilot-api#84].
+Magpie has itself moved other vendors' subscriptions out of its core
+because reaching them broke the vendors' terms [DOCUMENTED magpie
+AGENTS.md]. The SDK is GitHub's sanctioned way in. A bridge that gets the
+owner's Copilot suspended is worse than a complicated one.
+
+Revisit only if GitHub documents `/v1/messages` for third-party clients.
+
 ## Living inside agentry
 
 The bridge started as a branch of agentry. Agentry's `Backend` contract is

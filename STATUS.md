@@ -1,12 +1,18 @@
 # STATUS
 
 Claude Code runs on Copilot models through `bridge.py` on `claude-opus-5.5`
-and `claude-sonnet-5`, headless and in the interactive TUI. The TUI has had
+and `claude-sonnet-5.5`, headless and in the interactive TUI. The TUI has had
 a few short sessions with tools, not real work. A conversation now stays on
 one Copilot session through `/model` and mid-session tool additions.
 `install-windows.bat` has been run end to end on a clean Windows Sandbox.
 WebSearch cannot work through the bridge. Auto mode works with the
 client-side classifier, which the launcher turns on.
+
+Copilot dropped `claude-sonnet-5` for `claude-sonnet-5.5` [OBSERVED
+2026-11-25]; the defaults, `pick_model` and the check's control moved to
+5.5. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
+Everything below that names `claude-sonnet-5` was measured on that model
+and has not been rerun on 5.5.
 
 The SDK pin is 1.0.30 (CLI 1.0.108) since 2026-11-10; everything dated
 before that was measured on 1.0.8 (CLI 1.0.73). The tool-result pairing
@@ -171,6 +177,22 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   44,064 tokens to the cache and read none, which is expected: another
   model, and nearly three hours idle. A second recap followed as a plain
   `continue`; nothing was sent after it.
+- Copilot's model list, read by the bridge at start [OBSERVED 2026-12-02]:
+  auto, claude-haiku-5.5, claude-opus-5.5, claude-sonnet-5.5,
+  gpt-5.3-codex, gpt-6-luna, gpt-6.1-terra, gpt-6.2-astra, gpt-6.2-sol,
+  kimi-k3. A checkout from before the rename, with `--small-model
+  claude-sonnet-5` as its default, exits with "model 'claude-sonnet-5' not
+  offered by Copilot".
+- Explore subagent, SDK 1.0.30, Claude Code 2.1.334, headless, gpt-6-luna
+  as main model [OBSERVED 2026-12-02, log bridge-2026-12-02-144519-8790]:
+  answered correctly (`bridge.py`). The Explore session ran on
+  `gpt-6-luna (asked gpt-6-luna)`, the main model, not Sonnet: Explore and
+  Plan inherit it (TODO.md item 6). Two classifier calls went to
+  claude-sonnet-5.5 (Claude Code asked for `claude-sonnet-5`, mapped by
+  name), ~142,000 characters of system prompt each. Log `fresh`, `resume`,
+  `continue`; no `fresh-flattened`. The launcher's banner said
+  "model claude-opus-5.5" although `--model gpt-6-luna` was passed: the
+  banner shows the bridge default, not what claude asks for.
 
 ## Not verified
 
@@ -179,9 +201,12 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
 - A one-step rewind of an exchange without tools now takes the same path
   as a side request: the session keeps the rewound exchange and the model
   is told to disregard it. Before, it was flattened. Not tried.
-- On SDK 1.0.30: the interactive TUI, subagents, `-c` follow-ups, `/model`
-  (`set_model`), mid-session tool additions (`resume_session`), the auto
-  mode classifier and a long park. All of them were measured on 1.0.8 only.
+- On SDK 1.0.30: `-c` follow-ups, `/model` (`set_model`), mid-session tool
+  additions (`resume_session`), the auto mode classifier's verdicts and a
+  long park. All of them were measured on 1.0.8 only. The TUI and one
+  Explore subagent have run on 1.0.30 (above).
+- Anything on `claude-sonnet-5.5` beyond the 2026-12-02 classifier calls,
+  including a `check_tool_order.py` run with it as the control.
 - A model set in the user's Claude Code settings beats the
   `ANTHROPIC_MODEL` the launcher sets: with a Fable default there, the
   launcher's claude asked for `claude-fable-5-2` and got the 400.
@@ -237,8 +262,9 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     cannot tell it from file content. Copilot limit; belongs in README
     Limits, maybe with a marker tag.
   - `pick_model` maps sonnet/opus to hard-coded ids, not `--model` /
-    `--small-model` (only bites when run by hand). Its docstring says
-    `claude-sonnet-5-5`, unchecked against a dump.
+    `--small-model`. Those ids broke when Copilot renamed Sonnet
+    (2026-11-25); the defaults did too. Its docstring says subagents ask
+    for Sonnet, which is wrong for Explore and Plan [OBSERVED 2026-12-02].
   - `bridge.py` imports private SDK modules (`copilot._mode`,
     `copilot._cli_version`); an SDK upgrade must check them first. Both
     were there in 1.0.30 [OBSERVED 2026-11-10].
@@ -255,7 +281,8 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
    else. Until then the bridge has no verdicts for the new CLI and falls
    back to the prefixes, so kimi-k3 is refused and nothing is measured.
 2. Owner: an hour of interactive work through `claude-copilot.ps1`, now on
-   SDK 1.0.30.
+   SDK 1.0.30 and claude-sonnet-5.5.
+   `TODO.md` has the rest, including the subagent and small-model costs.
 3. Reuse the task suite from cloud-and-local-coding-harness (fix, feature,
    delegate, hunt, rename) for numbers against the direct Anthropic path.
 4. Register `check_tool_order.py` as a weekly scheduled task. It also
