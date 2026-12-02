@@ -543,6 +543,10 @@ def resolve_model_option(name, value, models):
     return newest
 
 
+# Requested ids whose mapping to the newest of a family has been logged.
+MAPPED_LOGGED = set()
+
+
 def anthropic_id_to_copilot(requested):
     """claude-opus-5-5 -> claude-opus-5.5, when Copilot has that exact one."""
     match = re.match(r"^(claude-[a-z]+)-(\d+)-(\d+)(?:-\d{8})?$", requested)
@@ -571,8 +575,12 @@ def pick_model(requested):
             continue
         newest = newest_in_family(family, COPILOT_MODELS)
         if newest is not None:
-            log.info("%s has no same-version model on Copilot; using %s, the newest %s",
-                     requested, newest, family)
+            # Once per id: the classifier asks for claude-sonnet-5 on every
+            # checked tool call, and the line repeated each time.
+            if requested not in MAPPED_LOGGED:
+                MAPPED_LOGGED.add(requested)
+                log.info("%s has no same-version model on Copilot; using %s, the newest %s "
+                         "(logged once)", requested, newest, family)
             return newest
     if not requested:
         log.info("no model in request, using default %s", DEFAULT_MODEL)

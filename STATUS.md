@@ -214,6 +214,30 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   `fresh-flattened`. The Explore identity line is magpie's and matched
   here; Plan's matched in the dump but has not run through the switch.
   `tests/test_models.py` (offline) passes.
+- Night of 2026-12-02, SDK 1.0.30 (CLI 1.0.108), Claude Code 2.1.334,
+  headless, scratch repo with 2 bugs and 4 tests [OBSERVED]:
+  - `check_tool_order.py`: all 9 models ok 5 of 5: claude-sonnet-5.5
+    (control), claude-opus-5.5, claude-haiku-5.5, gpt-6.1-terra,
+    gpt-6-luna, gpt-5.3-codex, kimi-k3, gpt-6.2-astra, gpt-6.2-sol.
+  - Opus 5.5 against Sol 6.2 as main model, 4 runs each, all passed.
+    Cost from logged usage at GitHub's list prices (Sol is half of Opus on
+    every line): Opus $0.135 cold, then $0.074, $0.066, $0.063; Sol $0.074
+    cold, then $0.043, $0.046, $0.042. Sol used more tokens (5 to 8 calls,
+    7.8k to 12.5k uncached input per run; Opus 3 calls, 8 uncached), so the
+    saving is the price. A toy task; real tasks not measured.
+  - Plan through the switch, Sol main: three Plan requests "Plan subagent
+    asked for gpt-6.2-sol; sending it to claude-sonnet-5.5", tests passed.
+  - Auto mode with the classifier on Sol (`-BridgeSmallModel sol`,
+    `--permission-mode auto`): curl to example.com and the tests ran, two
+    classifier calls of 11 output tokens each, cut at `</block>`. Each
+    logged 30,781 uncached input and no cache read, ~$0.06 a check
+    [usage of one-shot calls has been wrong before; not checked].
+  - Haiku as small model: see TODONT.
+- SDK 1.0.35 (CLI 1.0.112), in a worktree [OBSERVED 2026-12-02]: the
+  private imports resolve, offline tests pass, and a headless run with
+  parallel Read, Read and Agent, two parallel Edits, Bash and an Explore
+  subagent (moved to claude-sonnet-5.5) passed, no `fresh-flattened`.
+  `check_tool_order.py` on it: see below if present, else not finished.
 
 ## Not verified
 

@@ -99,6 +99,24 @@ Magpie says Claude Code pins Explore to "inherit" outright on a provider
 other than Anthropic's own (its `internal/gateway/claude_subagent.go`),
 which fits [INFERRED]. The way that is left is in the bridge; see TODO.md.
 
+## Haiku as the small model
+
+`-BridgeSmallModel haiku` works, and it is not worth it [OBSERVED
+2026-12-02, SDK 1.0.30, Claude Code 2.1.334, gpt-6.2-sol as main model].
+The launcher fills Claude Code's whole sonnet slot with the small model
+(`ANTHROPIC_DEFAULT_SONNET_MODEL`), and the auto mode classifier asks for
+Sonnet, so the classifier moved to Haiku. Dumps: every Haiku call was the
+classifier ("You are a security monitor ..."), max_tokens 2112 or 10240.
+On Haiku each check took 5 to 7 s and wrote 548 to 1003 output tokens
+before `</block>`; one run with a Plan subagent made 35 of them, another 11
+and a plain fix-the-tests run 2. With Sonnet as small model the same
+tasks made 1 to 2 small calls of 11 output tokens. Titles and summaries,
+the calls Haiku was meant for, did not show up in headless runs at all.
+
+If Haiku is wanted for titles, split the launcher's slots instead (Haiku
+slot to Haiku, Sonnet slot left on Sonnet). Not done; there was nothing to
+save in these runs.
+
 ## Living inside agentry
 
 The bridge started as a branch of agentry. Agentry's `Backend` contract is

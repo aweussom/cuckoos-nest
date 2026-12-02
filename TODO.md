@@ -5,41 +5,31 @@ in `TODONT.md`.
 
 ## For 2026-12-03
 
-Where we left off: family names (`opus`, `sonnet`, `sol`, ...) and the
-Explore/Plan switch to `-BridgeSubagentModel` landed in `ce9444a`, verified
-headless on one Explore run. Each item below is small; the first one covers
-the most.
+Done overnight (2026-12-02, numbers in STATUS.md and TODONT.md): pairing
+verdicts for all 9 models (all ok), Plan through the switch, Sol against
+Opus on a toy task, auto mode with the classifier on Sol, Haiku as small
+model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
+(branch `try/sdk-1.0.35`).
 
-- [ ] **Interactive session with the new defaults** (this is item 1 below,
-      now with more to watch). `.\claude-copilot.ps1` in a real project, an
-      hour. Get a Plan subagent to run at least once (plan mode, or ask for
-      one): Plan has not been through the switch yet. In the log, grep
-      `subagent asked for` (Explore/Plan moved), `fresh-flattened`,
-      `resuming although`. Note the AI credits used.
-- [ ] **Pairing verdicts for the new models.** `logs/tool-order/state.json`
-      is from 2026-11-11 and has none for claude-sonnet-5.5,
-      claude-haiku-5.5, gpt-6.2-sol, gpt-6.1-terra or gpt-6.2-astra; they get
-      in on the `claude-`/`gpt-` prefixes only. `uv run check_tool_order.py`
-      (~20 min, a few credits). It also gives claude-sonnet-5.5 its first
-      run as the control.
-- [ ] **Latest SDK?** The pin is 1.0.30 since 2026-11-10. Look at PyPI
-      `github-copilot-sdk`. If newer: per CLAUDE.md, check the private
-      imports (`copilot._mode`, `copilot._cli_version`), rerun the pairing
-      check on it, then a `-p` run with tools.
-- [ ] **Sol as main model, against Opus.** You say gpt-6.2-sol uses far
-      fewer tokens at comparable quality. Measure it: the same small task
-      twice, `-BridgeModel sol` and the default `opus`, and compare credits
-      and log `cache_read`. If it holds, consider `sol` as the default and
-      put the numbers in README's cost section.
-- [ ] **Haiku as small model** (item 6 below): `-BridgeSmallModel haiku` for
-      the same session; check titles and summaries still look right.
-- [ ] **Auto mode on Sol** (item 4 below): one headless run with
-      `-BridgeModel sol` and a Bash call the classifier judges. The
-      classifier asks for `claude-sonnet-5`, so it still runs on Sonnet;
-      check that this stays true and nothing gets blocked.
-- [ ] Small: `pick_model` logs "has no same-version model on Copilot" on
-      every classifier call (Claude Code asks for `claude-sonnet-5`). Log
-      it once per requested id.
+- [ ] **Interactive session with the new defaults.** `.\claude-copilot.ps1`
+      in a real project, an hour. In the log, grep `subagent asked for`,
+      `fresh-flattened`, `resuming although`. Note the AI credits used.
+      The interactive TUI is the one thing that could not be run headless.
+- [ ] **Decide the SDK bump to 1.0.35** (CLI 1.0.112). Branch
+      `try/sdk-1.0.35` has the pin change. Its pairing check and a
+      tools run are in STATUS.md. If both are clean: merge, and copy its
+      `logs/tool-order/state.json` verdicts (the bridge only trusts
+      verdicts for the CLI it runs).
+- [ ] **Sol against Opus on real tasks.** The toy task says Sol costs ~60%
+      of Opus and uses *more* tokens, not fewer. Asked the
+      cloud-and-local-coding-harness session for demanding tasks through
+      the bridge; see what came back. If Sol holds, consider `sol` as the
+      default main model.
+- [ ] **Auto mode classifier cost on GPT.** With `-BridgeSmallModel sol`
+      each check logged 30,781 uncached input tokens (~$0.06) and no cache
+      read. Check whether that is real (Copilot's billing page for the
+      day) or the bridge's known-bad usage for one-shot calls. Only matters
+      if the small model is GPT; the default (sonnet) is unaffected.
 
 ## Backlog
 
@@ -53,7 +43,8 @@ the most.
    is set. Users will read that as paying Anthropic; it is Copilot credits.
    Find out whether any setting or env var changes that text [GUESS: none].
    If not, say it in README, near the top.
-4. Auto mode on a GPT model. The client-side classifier's first stage asks
+4. ~~Auto mode on a GPT model.~~ Works (2026-12-02, STATUS); cost question
+   moved up. Original note: The client-side classifier's first stage asks
    for a verdict in 64 tokens; magpie says a model that reasons anyway
    spends them on reasoning, gives no verdict, and Claude Code blocks the
    action (magpie `internal/gateway/automode.go`) [GUESS for Copilot GPT].
@@ -67,7 +58,7 @@ the most.
    declares `web_search_20250305`, answered as Anthropic's
    `server_tool_use` / `web_search_tool_result` blocks. Look it up before
    building anything.
-6. Small model: Copilot now offers `claude-haiku-5.5` [OBSERVED
+6. ~~Small model: Haiku.~~ Not worth it, TODONT. Original note: Copilot now offers `claude-haiku-5.5` [OBSERVED
    2026-12-02]. Haiku-class calls (titles, summaries) still go to
    `claude-sonnet-5.5`. Moving them to Haiku is cheaper; check the price
    and run a session before switching. It is now one word:
