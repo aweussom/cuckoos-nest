@@ -30,6 +30,15 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       closes a Copilot session per tool-less request, the transcript
       grows each call, or the usage numbers for one-shot calls are wrong.
       Copilot's billing page for the day would settle the last one.
+      **2026-12-02 night:** 11 dumped classifier requests had the same
+      system prompt byte for byte (141,522 chars, `cache_control`
+      ephemeral) and the same first message, so the prefix is cacheable.
+      The logged cache_write (2k to 16k per call) is far below the ~35k
+      tokens of that prompt, so the logged usage is incomplete, most
+      likely because the bridge closes a tool-less session before its
+      usage event arrives [INFERRED]. Next: wait for the usage event
+      before closing (or log late events), then compare with the billing
+      page. The $1.45 in STATUS is not reliable until then.
 - [ ] **Auto mode classifier cost on GPT.** With `-BridgeSmallModel sol`
       each check logged 30,781 uncached input tokens (~$0.06) and no cache
       read. Check whether that is real (Copilot's billing page for the
