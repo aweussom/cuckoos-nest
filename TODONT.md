@@ -84,6 +84,21 @@ owner's Copilot suspended is worse than a complicated one.
 
 Revisit only if GitHub documents `/v1/messages` for third-party clients.
 
+## Moving Explore and Plan off the main model with environment variables
+
+Explore and Plan declare `model: "inherit"`, so through the bridge they
+run on the main model (on Opus, every Explore pass at Opus rates). Tried
+on Claude Code 2.1.334, headless, gpt-6-luna as main model, one Explore
+or Plan subagent per run [OBSERVED 2026-12-02]:
+
+- `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=claude-sonnet-5.5`: Explore session
+  `model=gpt-6-luna (asked gpt-6-luna)`. No effect.
+- `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` and `..._FORCE=sonnet`: the same.
+
+Magpie says Claude Code pins Explore to "inherit" outright on a provider
+other than Anthropic's own (its `internal/gateway/claude_subagent.go`),
+which fits [INFERRED]. The way that is left is in the bridge; see TODO.md.
+
 ## Living inside agentry
 
 The bridge started as a branch of agentry. Agentry's `Backend` contract is

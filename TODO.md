@@ -30,15 +30,19 @@ in `TODONT.md`.
 6. Explore and Plan subagents run on the main model. On a `-p` run with
    gpt-6-luna as the main model, the Explore subagent's session was
    `model=gpt-6-luna (asked gpt-6-luna)` [OBSERVED 2026-12-02, log
-   bridge-2026-12-02-144519-8790]. Magpie says they declare
-   `model: "inherit"`, which Claude Code reads before
-   `CLAUDE_CODE_SUBAGENT_MODEL` (its `internal/agent/claude_subagent.go`,
-   #7176). So on Opus every Explore pass is paid at Opus rates. Options,
-   none tried: a user agent named Explore with `model: sonnet` (does it
-   override the built-in?), or remapping in the bridge (needs a reliable
-   way to tell the request apart; guessing from text is in TODONT). The
-   `pick_model` docstring ("subagents use claude-sonnet-5-5") is wrong for
-   these two.
+   bridge-2026-12-02-144519-8790]. They declare `model: "inherit"`, so on
+   Opus every Explore pass is paid at Opus rates. Environment variables do
+   not move them (TODONT). The bridge can: their requests carry
+   `cc_is_subagent=true` in Claude Code's billing block (first system
+   block), and the next system block opens with a fixed identity line,
+   "You are a software architect and planning specialist for Claude Code"
+   for Plan [OBSERVED 2026-12-02, dumps, Claude Code 2.1.334]; magpie has
+   "You are a file search specialist for Claude Code" for Explore (not
+   seen here yet). Plan: a `--subagent-model` that `pick_model` uses when
+   both markers are present, so custom agents keep their own model lines;
+   if Claude Code changes the strings it falls back to today's behaviour.
+   Log the remap. The `pick_model` docstring ("subagents use
+   claude-sonnet-5-5") is wrong for these two.
 7. Small model: Copilot now offers `claude-haiku-5.5` [OBSERVED
    2026-12-02]. Haiku-class calls (titles, summaries) still go to
    `claude-sonnet-5.5`. Moving them to Haiku is cheaper; check the price
