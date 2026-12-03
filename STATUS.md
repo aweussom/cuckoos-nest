@@ -17,8 +17,18 @@ the main model. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
 Everything below that names `claude-sonnet-5` was measured on that model
 and has not been rerun on 5.5.
 
-The SDK pin is 1.0.30 (CLI 1.0.108) since 2026-11-10; everything dated
-before that was measured on 1.0.8 (CLI 1.0.73). The tool-result pairing
+Until 2026-12-03, Claude models through the bridge never saw Claude Code's
+system prompt, main session, subagents or auto mode classifier alike: the
+bridge joined the system blocks into one text that starts with Claude
+Code's `x-anthropic-billing-header:` line, and such a system prompt is
+dropped whole on the way to the model, unbilled. GPT models got it. The
+bridge now leaves that line out of what the Copilot session gets (details
+under Verified, 2026-12-03). Every measurement on a Claude model below,
+dated before that, ran without Claude Code's system prompt.
+
+The SDK pin is 1.0.35 (CLI 1.0.112) since 2026-12-03; from 2026-11-10 it
+was 1.0.30 (CLI 1.0.108), and everything dated before that was measured on
+1.0.8 (CLI 1.0.73). The tool-result pairing
 defect that kept GPT out is in CLI 1.0.73 and was not seen on 1.0.108.
 Which models the bridge allows comes from measurement since 2026-11-11:
 `check_tool_order.py` probes every model the SDK lists, and the bridge
@@ -97,10 +107,11 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
 - Classifier cost: its system prompt is ~47,800 tokens. Fresh session cold:
   47,807 cache write; second run: 47,718 cache read, 89 write [OBSERVED
   2026-11-10, probe]. Roughly 12 credits cold, 1 warm, on Sonnet 5.
-- Usage numbers the bridge reports for fast one-shot calls are wrong
-  (classifier showed cache_write ~4,200, probe showed 47,807): the usage
-  event seems to arrive after idle [INFERRED]. Display only; Copilot bills
-  what it counts.
+- The classifier's cache_write of ~4,200 in real runs against 47,807 in
+  the probe was not a usage event arriving late (the earlier [INFERRED]
+  here was wrong). The usage event comes before idle, one per call; the
+  real classifier's system prompt never reached the model (2026-12-03
+  below), the probe's did.
 - `ENABLE_CLAUDEAI_MCP_SERVERS=false` silences the claude.ai connectors
   warning; `--strict-mcp-config` does not [OBSERVED 2026-11-10, 2.1.321].
 - Copilot bills per token in AI credits ($0.01); Opus 5.5 $4 in / $0.20
@@ -237,10 +248,11 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   private imports resolve, offline tests pass, and a headless run with
   parallel Read, Read and Agent, two parallel Edits, Bash and an Explore
   subagent (moved to claude-sonnet-5.5) passed, no `fresh-flattened`.
-  `check_tool_order.py` on it: all 9 models ok 5 of 5 on CLI 1.0.112. The
-  pin change is commit 49dd9dd on local branch `try/sdk-1.0.35`, not
-  merged; its verdicts are saved as `logs/tool-order/state-cli-1.0.112.json`
-  (copy over state.json when merging).
+  `check_tool_order.py` on it: all 9 models ok 5 of 5 on CLI 1.0.112.
+  Merged 2026-12-03; its verdicts are in `logs/tool-order/state.json`
+  (the 1.0.108 ones kept as `state-cli-1.0.108.json`). After the merge a
+  headless run with a Read on claude-opus-5.5: bridge logged the 9
+  verdicts for CLI 1.0.112, `fresh` then `resume`, correct answer.
 - Opus 5.5 against Sol 6.2 on real tasks [OBSERVED 2026-12-02, SDK 1.0.30,
   Claude Code 2.1.334]: four NoLlama fixes graded by the owner's tests
   (three where the instruction is only the user's report, in a ~5,000-line
@@ -261,12 +273,45 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   - No `fresh-flattened` in any of the 16 logs.
   - The Sonnet calls (auto mode classifier, subagents off) showed
     cache_read=0 every time, 6k to 183k cache write per run, $0.02 to $0.46
-    a run: $1.45, 20% of the Opus total [usage of one-shot calls has been
-    wrong before; consistent here].
+    a run: $1.45, 20% of the Opus total. These numbers are real but the
+    classifier ran without its rules (2026-12-03 below).
   Through Claude Code, Sol was 13% cheaper in total but used 2.6x the
   tokens and 1.4x the time. "Far fewer tokens" did not hold here; the
   saving is its half price. How it does in its own harness was not
-  measured here.
+  measured here. **Not a fair comparison:** Opus ran without Claude Code's
+  system prompt and Sol with it (2026-12-03 below). Rerun before deciding.
+- System prompt dropped for Claude models [OBSERVED 2026-12-03, SDK 1.0.35,
+  CLI 1.0.112; the same classifier pattern is in the 1.0.108 logs]:
+  - A classifier request replayed through the bridge (141,298-character
+    rules block plus two small blocks) was billed 3,437 input tokens and
+    153,068 request bytes; with the rules block cut to 80 characters,
+    3,437 tokens and 10,083 bytes. Asked about its instructions, the model
+    said it had none besides the date and time. The rules block sent on
+    its own: 47,200 tokens, and the model answered as the classifier.
+  - Codeword probes: system blocks "x-anthropic-billing-header: ..." then
+    "The codeword is PINEAPPLE" -> claude-sonnet-5.5 and claude-opus-5.5
+    answered NONE; gpt-6.2-sol and gpt-6-luna answered PINEAPPLE. The
+    codeword block first, header second -> seen. Another `x-...: a=1;`
+    line first -> seen. So a system prompt starting with that header is
+    dropped whole on the Anthropic path [INFERRED: the header line is read
+    as metadata and the block dropped; the bridge had joined all blocks
+    into one].
+  - Fix: `copilot_system()` leaves lines starting with the header out of
+    the session's system prompt; matching and the Explore/Plan marker
+    still use the full text. `tests/test_models.py` covers it.
+  - After the fix, the same classifier request: 47,286 tokens written,
+    then three replays each read 47,195 from the cache and wrote 3,431
+    (the user message; the CLI puts the date and time in it, so that part
+    is new every call [INFERRED]). About $0.013 a check on Sonnet 5.5,
+    against $0.009 before, when it had no rules.
+  - Main session, `-p` with Claude Code's 7,183-character SDK prompt:
+    21,752 tokens written before the fix, 25,000 after. The interactive
+    TUI's system prompt is much larger and was missing too [INFERRED].
+  - The classifier does not push the main session out of the cache: in
+    the Opus benchmark logs the main session's cache_read kept growing
+    across classifier calls (37,619, classifier, 40,750, classifier,
+    42,450, ...). Each classifier check is its own one-shot Copilot
+    session already.
 
 ## Not verified
 
@@ -351,7 +396,7 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
    else. Until then the bridge has no verdicts for the new CLI and falls
    back to the prefixes, so kimi-k3 is refused and nothing is measured.
 2. Owner: an hour of interactive work through `claude-copilot.ps1`, now on
-   SDK 1.0.30 and claude-sonnet-5.5.
+   SDK 1.0.35, with Claude Code's system prompt reaching Claude models.
    `TODO.md` has the rest, including the subagent and small-model costs.
 3. Reuse the task suite from cloud-and-local-coding-harness (fix, feature,
    delegate, hunt, rename) for numbers against the direct Anthropic path.

@@ -15,35 +15,28 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       in a real project, an hour. In the log, grep `subagent asked for`,
       `fresh-flattened`, `resuming although`. Note the AI credits used.
       The interactive TUI is the one thing that could not be run headless.
-- [ ] **Decide the SDK bump to 1.0.35** (CLI 1.0.112). Branch
-      `try/sdk-1.0.35` has the pin change. Its pairing check and a
-      tools run are in STATUS.md. If both are clean: merge, and copy its
-      `logs/tool-order/state-cli-1.0.112.json` over `state.json` (the bridge only trusts
-      verdicts for the CLI it runs).
-- [ ] **Default main model: Opus or Sol?** Measured 2026-12-02 (STATUS):
-      both 8/8 on four real NoLlama fixes; Opus $7.08 and 1,468 s, Sol
-      $6.18 and 2,020 s with 2.6x the tokens. Sol is 13% cheaper and
-      slower. Your call; two runs per task is thin.
-- [ ] **The classifier never hits the cache.** Every Sonnet classifier call
-      in the 16 benchmark runs had cache_read=0, and they were 20% of the
-      Opus total. In November the second classifier run read 47,718 from
-      the cache (STATUS). Find out what changed: the bridge makes and
-      closes a Copilot session per tool-less request, the transcript
-      grows each call, or the usage numbers for one-shot calls are wrong.
-      Copilot's billing page for the day would settle the last one.
-      **2026-12-02 night:** 11 dumped classifier requests had the same
-      system prompt byte for byte (141,522 chars, `cache_control`
-      ephemeral) and the same first message, so the prefix is cacheable.
-      The logged cache_write (2k to 16k per call) is far below the ~35k
-      tokens of that prompt, so the logged usage is incomplete, most
-      likely because the bridge closes a tool-less session before its
-      usage event arrives [INFERRED]. Next: wait for the usage event
-      before closing (or log late events), then compare with the billing
-      page. The $1.45 in STATUS is not reliable until then.
+- [x] **SDK bump to 1.0.35** (CLI 1.0.112). Merged 2026-12-03, verdicts
+      installed (STATUS).
+- [x] **The classifier never hits the cache.** Cause found 2026-12-03:
+      Claude models never got Claude Code's system prompt, the
+      classifier's rules included, because it started with the
+      billing-header line (STATUS). Fixed in the bridge; replays now read
+      47,195 tokens from the cache per check. It was never about the
+      classifier pushing the main session out of the cache.
+- [ ] **Rerun Opus against Sol.** The 2026-12-02 comparison ran Opus
+      without Claude Code's system prompt and Sol with it. Same four
+      NoLlama tasks via the cloud-and-local-coding-harness session, two
+      runs each, on the fixed bridge. Then decide the default main model.
+- [ ] **Watch for behaviour changes on Claude models.** With the system
+      prompt arriving, Claude models now get Claude Code's full
+      instructions for the first time. Expect more tokens per fresh session
+      (cached after) and different behaviour, possibly better. The auto
+      mode classifier now has its rules, so it may block things it let
+      through before.
 - [ ] **Auto mode classifier cost on GPT.** With `-BridgeSmallModel sol`
       each check logged 30,781 uncached input tokens (~$0.06) and no cache
-      read. Check whether that is real (Copilot's billing page for the
-      day) or the bridge's known-bad usage for one-shot calls. Only matters
+      read. GPT got the system prompt all along, so the number is likely
+      real; why the GPT path never reads the cache is open. Only matters
       if the small model is GPT; the default (sonnet) is unaffected.
 
 ## Backlog

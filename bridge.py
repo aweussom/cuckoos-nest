@@ -135,6 +135,19 @@ def system_text(system):
     return "\n\n".join(block_text(b) for b in system)
 
 
+BILLING_HEADER_PREFIX = "x-anthropic-billing-header:"
+
+
+def copilot_system(system):
+    """The system prompt as the Copilot session gets it: without Claude
+    Code's billing-header line. A system prompt that starts with that line
+    never reached the model; the model saw no system prompt at all and none
+    of it was billed (CLI 1.0.112, 2026-12-03, STATUS.md). The full text
+    stays on the Conversation for matching and for inheriting_subagent."""
+    lines = [line for line in system.split("\n") if not line.startswith(BILLING_HEADER_PREFIX)]
+    return "\n".join(lines).strip()
+
+
 def tool_names(tools):
     return sorted(t["name"] for t in tools or [])
 
@@ -179,16 +192,17 @@ class Conversation:
         self.closed = False
 
         # Everything but tools and model, so retool() can resume with the same.
+        session_system = copilot_system(system or "")
         self.session_kwargs = dict(
             available_tools=ToolSet().add_custom("*"),
-            system_message={"mode": "replace", "content": system or "You are a helpful assistant."},
+            system_message={"mode": "replace", "content": session_system or "You are a helpful assistant."},
             streaming=True,
             skip_custom_instructions=True,
             enable_skills=False,
         )
         sdk_tools = declared_tools(tools)
-        log.info("%s: creating session model=%s tools=%d system=%d chars, expecting ~0.5 s",
-                 self.id, model, len(sdk_tools), len(system or ""))
+        log.info("%s: creating session model=%s tools=%d system=%d chars (%d sent), expecting ~0.5 s",
+                 self.id, model, len(sdk_tools), len(system or ""), len(session_system))
         self.session = run_async(CLIENT.create_session(tools=sdk_tools, model=model, **self.session_kwargs))
         self.session.on(self._on_event)
         log.info("%s: session %s up", self.id, self.session.session_id)

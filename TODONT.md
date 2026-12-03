@@ -280,3 +280,15 @@ of the process that exited (HasExited was True 3 s after start), and
 still listening on 8790, and the next session moved to 8791 [OBSERVED
 2026-11-09, uv 0.12.17 via winget]. The launcher now runs `uv sync` and starts
 `.venv\Scripts\python.exe` itself.
+
+## A separate session for the auto mode classifier, to protect the main cache
+
+Proposed 2026-12-03 because the classifier never read the cache: the idea
+was that its calls push the main session out of the cache. They do not, and
+it already has its own session. Each classifier check is a one-shot Copilot
+session on the small model, closed after the answer. In the Opus benchmark
+log the main session's cache_read kept growing across classifier calls
+(37,619, classifier, 40,750, classifier, 42,450, classifier, 45,130)
+[OBSERVED 2026-12-02, bridge-2026-12-02-221957-8790]. The classifier's
+cache misses came from its system prompt never reaching the model (STATUS,
+2026-12-03); once it did, replays read 47,195 tokens from the cache.

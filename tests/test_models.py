@@ -88,6 +88,12 @@ def main():
     check("5 custom subagent", bridge.inheriting_subagent(system(BILLING_SUBAGENT, SDK_LINE, MAIN_LINE)), None)
     check("5 identity without marker", bridge.inheriting_subagent(system(BILLING_MAIN, SDK_LINE, PLAN_LINE)), None)
 
+    log.info("the billing-header line is kept from the Copilot session, nothing else")
+    full = system(BILLING_SUBAGENT, SDK_LINE, PLAN_LINE)
+    check("6 header gone", bridge.copilot_system(full).startswith(SDK_LINE), True)
+    check("6 rest kept", bridge.copilot_system(full).endswith(PLAN_LINE), True)
+    check("6 no header unchanged", bridge.copilot_system(MAIN_LINE), MAIN_LINE)
+
     if FAILED:
         log.error("%d check(s) failed: %s", len(FAILED), ", ".join(FAILED))
         sys.exit(1)
