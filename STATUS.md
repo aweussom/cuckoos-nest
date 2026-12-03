@@ -296,8 +296,14 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     dropped whole on the Anthropic path [INFERRED: the header line is read
     as metadata and the block dropped; the bridge had joined all blocks
     into one].
-  - Fix: `copilot_system()` leaves lines starting with the header out of
-    the session's system prompt; matching and the Explore/Plan marker
+  - Fix: `copilot_system()` leaves metadata lines (a header name, then
+    only `key=value;` pairs) out of the session's system prompt, by shape
+    rather than by name, and logs each header name once. In 37 dumped
+    requests it matched one line each, the billing header; a renamed
+    header in a live codeword probe was also removed and the codeword
+    seen. The line's `cc_version` suffix differed across requests (5
+    values), so moving it instead of dropping it would spoil the cache.
+    Matching and the Explore/Plan marker
     still use the full text. `tests/test_models.py` covers it.
   - After the fix, the same classifier request: 47,286 tokens written,
     then three replays each read 47,195 from the cache and wrote 3,431

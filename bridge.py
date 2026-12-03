@@ -135,17 +135,32 @@ def system_text(system):
     return "\n\n".join(block_text(b) for b in system)
 
 
-BILLING_HEADER_PREFIX = "x-anthropic-billing-header:"
+# A metadata line: a header name, then only key=value; pairs. Claude Code's
+# first system block is one: "x-anthropic-billing-header: cc_version=...;
+# cc_entrypoint=...;". Matched by shape, not by name, so a renamed header or
+# new keys are still caught; no instruction text has this shape.
+METADATA_LINE = re.compile(r"^[A-Za-z0-9-]+:(?:\s*[A-Za-z0-9_]+=[^;\n]*;)+\s*$")
+METADATA_LOGGED = set()
 
 
 def copilot_system(system):
-    """The system prompt as the Copilot session gets it: without Claude
-    Code's billing-header line. A system prompt that starts with that line
-    never reached the model; the model saw no system prompt at all and none
-    of it was billed (CLI 1.0.112, 2026-12-03, STATUS.md). The full text
-    stays on the Conversation for matching and for inheriting_subagent."""
-    lines = [line for line in system.split("\n") if not line.startswith(BILLING_HEADER_PREFIX)]
-    return "\n".join(lines).strip()
+    """The system prompt as the Copilot session gets it: without metadata
+    lines. A system prompt that starts with Claude Code's billing-header
+    line never reached a Claude model; it saw no system prompt at all and
+    none of it was billed (CLI 1.0.112, 2026-12-03, STATUS.md). The line
+    also changes between requests, so it would spoil the prompt cache
+    anywhere. The full text stays on the Conversation for matching and for
+    inheriting_subagent."""
+    kept = []
+    for line in system.split("\n"):
+        if not METADATA_LINE.match(line):
+            kept.append(line)
+            continue
+        name = line.split(":", 1)[0]
+        if name not in METADATA_LOGGED:
+            METADATA_LOGGED.add(name)
+            log.info("leaving metadata line '%s: ...' out of Copilot system prompts", name)
+    return "\n".join(kept).strip()
 
 
 def tool_names(tools):

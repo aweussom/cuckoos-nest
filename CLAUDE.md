@@ -37,7 +37,9 @@ the measurements.
 - **Keep the billing-header line out of the session's system prompt.**
   Claude Code's first system block is `x-anthropic-billing-header: ...`. A
   system prompt that starts with it never reaches a Claude model through
-  Copilot: dropped whole, no error (`copilot_system()`, STATUS 2026-12-03).
+  Copilot: dropped whole, no error. `copilot_system()` drops metadata lines by
+  shape (`name: k=v; k=v;`), not by name, and logs each name once (STATUS
+  2026-12-03).
   Any change to how the system prompt is built gets the codeword check:
   that header, then "The codeword is X", on a `claude-` model.
 - **Answer parked tool calls in the model's order,** one at a time. The loop

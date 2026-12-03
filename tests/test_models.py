@@ -93,6 +93,12 @@ def main():
     check("6 header gone", bridge.copilot_system(full).startswith(SDK_LINE), True)
     check("6 rest kept", bridge.copilot_system(full).endswith(PLAN_LINE), True)
     check("6 no header unchanged", bridge.copilot_system(MAIN_LINE), MAIN_LINE)
+    renamed = "x-claude-usage-header: cc_version=3.0.1.abc; cc_new_key=1;"
+    check("6 renamed header gone", bridge.copilot_system(system(renamed, MAIN_LINE)), MAIN_LINE)
+    prose = ["Note: keep it short; answer in one line.", "Rules: a=b; then continue as usual",
+             "Example: `x=1;` sets x."]
+    for line in prose:
+        check(f"6 prose kept: {line[:20]}", bridge.copilot_system(line), line)
 
     if FAILED:
         log.error("%d check(s) failed: %s", len(FAILED), ", ".join(FAILED))
