@@ -23,10 +23,18 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       billing-header line (STATUS). Fixed in the bridge; replays now read
       47,195 tokens from the cache per check. It was never about the
       classifier pushing the main session out of the cache.
-- [ ] **Rerun Opus against Sol.** The 2026-12-02 comparison ran Opus
-      without Claude Code's system prompt and Sol with it. Same four
-      NoLlama tasks via the cloud-and-local-coding-harness session, two
-      runs each, on the fixed bridge. Then decide the default main model.
+- [x] **Rerun Opus against Sol.** Done 2026-12-04 (STATUS): Opus 8/8
+      $7.67, Sol 6/8 $5.78, the same $0.96 per pass. Sol's two fails were
+      one task, one mistake (removed a parameter the test uses).
+- [ ] **Default main model: Opus or Sol?** Your call. Same cost per pass;
+      Opus passed everything twice now, Sol missed one task twice today
+      and passed it twice on 12-02. Two runs per task is still thin.
+- [ ] **Empty classifier answers.** 6 of 113 classifier calls answered
+      nothing on 2026-12-04 (1 of 102 before the fix), and Claude Code
+      then refuses the Bash call (`auto_mode_unchecked`, run exits 1). The
+      bridge now logs the finish reason; grep `finished with` in the next
+      runs. If it is `content_filter`, consider one retry of a tool-less
+      call that came back empty.
 - [ ] **Watch for behaviour changes on Claude models.** With the system
       prompt arriving, Claude models now get Claude Code's full
       instructions for the first time. Expect more tokens per fresh session

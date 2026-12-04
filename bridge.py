@@ -201,6 +201,9 @@ def declared_tools(tools):
 
 # ---------------------------------------------------------------- conversation
 
+NORMAL_FINISH_REASONS = {"stop", "tool_calls", "tool_use", "end_turn", None}
+
+
 class Conversation:
     """One Copilot session standing in for one Claude Code conversation."""
 
@@ -278,6 +281,11 @@ class Conversation:
         elif isinstance(d, ExternalToolRequestedData):
             self.events.put(("tool_requested", (d.tool_call_id, d.request_id)))
         elif isinstance(d, AssistantUsageData):
+            if d.finish_reason not in NORMAL_FINISH_REASONS:
+                # 6 of 113 classifier calls answered nothing on 2026-12-04;
+                # content_filter is the suspect (TODO.md). Name it.
+                log.warning("%s: model call finished with %r, %d output tokens", self.id,
+                            d.finish_reason, d.output_tokens or 0)
             self.events.put(("usage", (d.input_tokens or 0, d.output_tokens or 0,
                                        d.cache_read_tokens or 0, d.cache_write_tokens or 0)))
         elif isinstance(d, SessionErrorData):

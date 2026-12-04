@@ -280,6 +280,29 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   saving is its half price. How it does in its own harness was not
   measured here. **Not a fair comparison:** Opus ran without Claude Code's
   system prompt and Sol with it (2026-12-03 below). Rerun before deciding.
+- Opus 5.5 against Sol 6.2, rerun with the system prompt fixed [OBSERVED
+  2026-12-04, bridge ceadf00, SDK 1.0.35, Claude Code 2.1.334]: same four
+  NoLlama tasks, same (relaxed) grader, 2 runs each, by the
+  cloud-and-local-coding-harness session; rows carry `"bridge": "ceadf00"`.
+  No `system-prompt-missing` and no `fresh-flattened` in the 16 logs.
+  - Opus: 8 of 8, $7.67, 11.2 M tokens, 1,538 s. $0.96 per pass.
+  - Sol: 6 of 8, $5.78, 17.9 M tokens, 1,882 s. $0.96 per pass. Both
+    fails are raw-reload-503: Sol removed the existing `still_loading`
+    parameter of `_LoadProgress.__init__` and the hidden test calls it
+    (TypeError). On 2026-12-02 Sol kept it.
+  - Against 2026-12-02 (Opus without Claude Code's system prompt): Opus
+    $7.08 -> $7.67 and 7.0 M -> 11.2 M tokens, about 1.6x the output
+    tokens; Sol, which had the prompt both times, $6.18 -> $5.78.
+  - Classifier (Sonnet) calls now read 47,195 tokens from the cache every
+    time; $0.05 to $0.54 a run.
+  - Two Opus runs passed but exited 1: "Auto mode could not check some
+    actions Claude tried, so they did not run: Bash.
+    [auto_mode_unchecked]". Classifier calls that answered nothing
+    (out=0): 6 of 113 in these runs (Opus 5 of 63, Sol 1 of 50), against
+    1 of 102 on 2026-12-02 without the rules. Cause not logged; a probe on
+    2026-12-03 that answered nothing had finish_reason `content_filter`
+    [GUESS for these]. The bridge now logs any finish reason other than
+    stop/tool calls.
 - System prompt dropped for Claude models [OBSERVED 2026-12-03, SDK 1.0.35,
   CLI 1.0.112; the same classifier pattern is in the 1.0.108 logs]:
   - A classifier request replayed through the bridge (141,298-character
