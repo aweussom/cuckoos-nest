@@ -1099,7 +1099,7 @@ def main():
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--host", default="127.0.0.1",
                     help="loopback only: 127.0.0.1, ::1 or localhost")
-    ap.add_argument("--model", default="opus",
+    ap.add_argument("--model", default="sol",
                     help="a Copilot id, or a family (opus, sonnet, sol, ...) for its newest model")
     ap.add_argument("--small-model", default="sonnet",
                     help="for Claude Code's haiku-class calls (titles, summaries); id or family")

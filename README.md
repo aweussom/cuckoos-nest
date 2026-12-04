@@ -49,9 +49,9 @@ I've only tested this on Windows 11. The bridge itself is plain Python, but the 
 From the project you want to work on:
 
 ```powershell
-C:\cuckoos-nest\claude-copilot.cmd                                # interactive, newest Opus
+C:\cuckoos-nest\claude-copilot.cmd                                # interactive, newest GPT Sol (gpt-6.2-sol today)
 C:\cuckoos-nest\claude-copilot.cmd -BridgeModel sonnet              # cheaper main model: newest Sonnet
-C:\cuckoos-nest\claude-copilot.cmd -BridgeModel sol                 # newest GPT Sol (gpt-6.2-sol today)
+C:\cuckoos-nest\claude-copilot.cmd -BridgeModel opus                # newest Opus
 C:\cuckoos-nest\claude-copilot.cmd -BridgeModel claude-opus-5.5     # an exact Copilot id also works
 C:\cuckoos-nest\claude-copilot.cmd -BridgeSmallModel sonnet         # model for Sonnet, Haiku and background calls
 C:\cuckoos-nest\claude-copilot.cmd -BridgeSubagentModel sonnet      # Explore and Plan subagents; "" = main model
@@ -61,9 +61,9 @@ C:\cuckoos-nest\claude-copilot.cmd -p "fix the failing test"
 C:\cuckoos-nest\claude-copilot.cmd -BridgeStop                    # kill bridges left behind by a closed window
 ```
 
-The model flags take a family name (`opus`, `sonnet`, `haiku`, `sol`, `terra`, `luna`, `astra`, `codex`) or an exact Copilot id. A family name becomes the newest model of that family on your account when the bridge starts, so a renumbering on Copilot's side (Sonnet 5 became 5.5 on 2026-11-25) does not break the launcher. Defaults: `opus` for the main model, `sonnet` for the small model and for subagents.
+The model flags take a family name (`opus`, `sonnet`, `haiku`, `sol`, `terra`, `luna`, `astra`, `codex`) or an exact Copilot id. A family name becomes the newest model of that family on your account when the bridge starts, so a renumbering on Copilot's side (Sonnet 5 became 5.5 on 2026-11-25) does not break the launcher. Defaults: `sol` for the main model, `sonnet` for the small model and for subagents. Sol is the default since 2026-12-04: on four real bug fixes it cost the same per passed task as Opus ($0.96), at half the price per token and more tokens; Opus passed 8 of 8, Sol 6 of 8 (STATUS.md). `-BridgeModel opus` for Opus. On a GPT main model Claude Code warns that it does not know the model and assumes a 1M-token context window; Copilot lists 1,050,000 for gpt-6.2-sol, so that is safe. Above 272k tokens of prompt Sol is billed at a higher long-context rate.
 
-Claude Code asks for Anthropic model ids. The bridge maps them: the same version on Copilot if there is one (`claude-opus-5-5` to `claude-opus-5.5`), otherwise the newest of the family; Haiku-class calls go to `-BridgeSmallModel`. Claude Code's Explore and Plan subagents ask for the main model (they are defined to inherit it, and no Claude Code setting moves them through a gateway); the bridge recognises them and sends them to `-BridgeSubagentModel` instead, so a search pass is not billed at Opus rates. A model with no Copilot match, Fable for instance, gets a 400 that says so. Before 2026-11-10 it quietly got the default model, and the status line said Fable while Opus answered.
+Claude Code asks for Anthropic model ids. The bridge maps them: the same version on Copilot if there is one (`claude-opus-5-5` to `claude-opus-5.5`), otherwise the newest of the family; Haiku-class calls go to `-BridgeSmallModel`. Claude Code's Explore and Plan subagents ask for the main model (they are defined to inherit it, and no Claude Code setting moves them through a gateway); the bridge recognises them and sends them to `-BridgeSubagentModel` instead, so a search pass is not billed at main-model rates. A model with no Copilot match, Fable for instance, gets a 400 that says so. Before 2026-11-10 it quietly got the default model, and the status line said Fable while Opus answered.
 
 `claude-copilot.cmd` runs `claude-copilot.ps1` with execution policy bypassed, so it also works from cmd and on machines where downloaded scripts are blocked. From PowerShell 7 you can call the `.ps1` directly.
 

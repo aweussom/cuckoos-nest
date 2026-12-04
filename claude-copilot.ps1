@@ -3,7 +3,7 @@
 # Background and measurements: docs/FEASIBILITY-2026-11-09.md.
 #
 #   .\claude-copilot.ps1                        # interactive claude on the newest Opus
-#   .\claude-copilot.ps1 -BridgeModel sol       # a family: its newest model on Copilot
+#   .\claude-copilot.ps1 -BridgeModel opus      # a family: its newest model on Copilot
 #   .\claude-copilot.ps1 -BridgeModel claude-opus-5.5   # or an exact Copilot id
 #   .\claude-copilot.ps1 -BridgeSubagentModel ""        # Explore/Plan inherit the main model
 #   .\claude-copilot.ps1 -c                     # everything else goes to claude as-is
@@ -31,7 +31,7 @@ $BridgePort = 8790
 # Family names (opus, sonnet, sol, ...) resolve in the bridge to the newest
 # model of the family the account has; Copilot renumbers them (sonnet-5 went
 # away on 2026-11-25). An exact Copilot id works too.
-$BridgeModel = "opus"
+$BridgeModel = "sol"
 $BridgeSmallModel = "sonnet"
 # Explore and Plan would inherit the main model; "" lets them.
 $BridgeSubagentModel = "sonnet"

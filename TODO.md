@@ -26,9 +26,8 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
 - [x] **Rerun Opus against Sol.** Done 2026-12-04 (STATUS): Opus 8/8
       $7.67, Sol 6/8 $5.78, the same $0.96 per pass. Sol's two fails were
       one task, one mistake (removed a parameter the test uses).
-- [ ] **Default main model: Opus or Sol?** Your call. Same cost per pass;
-      Opus passed everything twice now, Sol missed one task twice today
-      and passed it twice on 12-02. Two runs per task is still thin.
+- [x] **Default main model:** Sol, the owner's call on 2026-12-04 (same
+      cost per pass as Opus). `-BridgeModel opus` for Opus.
 - [ ] **Empty classifier answers.** 6 of 113 classifier calls answered
       nothing on 2026-12-04 (1 of 102 before the fix), and Claude Code
       then refuses the Bash call (`auto_mode_unchecked`, run exits 1). The

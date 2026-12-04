@@ -11,7 +11,7 @@ client-side classifier, which the launcher turns on.
 Copilot dropped `claude-sonnet-5` for `claude-sonnet-5.5` [OBSERVED
 2026-11-25]. Since 2026-12-02 the model options take a family name
 (`opus`, `sonnet`, `sol`, ...) that resolves to the newest model of the
-family when the bridge starts, and the defaults are `opus`, `sonnet` and
+family when the bridge starts, and the defaults are `sol` (since 2026-12-04, `opus` before; Claude Code assumes a 1M window for it, Copilot lists 1,050,000 [OBSERVED 2026-12-04, SDK model list]), `sonnet` and
 `sonnet`. Explore and Plan subagents go to `--subagent-model` instead of
 the main model. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
 Everything below that names `claude-sonnet-5` was measured on that model
