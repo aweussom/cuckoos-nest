@@ -163,6 +163,24 @@ def copilot_system(system):
     return "\n".join(kept).strip()
 
 
+# A system prompt that never reached the model shows in the bill: on
+# 2026-12-03 a 141,298-character prompt was billed as 3,437 input tokens in
+# all, the same as with an 80-character one. English and code run 3 to 4
+# characters a token; under one token per CHARS_PER_TOKEN_FLOOR characters
+# of system prompt alone, it was not there. Short prompts are not checked:
+# the margin would be lost in the messages and tools.
+CHARS_PER_TOKEN_FLOOR = 10
+SYSTEM_CHECK_MIN_CHARS = 4000
+
+
+def system_prompt_missing(sent_chars, billed_input_tokens):
+    """True when Copilot billed fewer input tokens than the system prompt
+    alone must cost, i.e. the model did not get it."""
+    if sent_chars < SYSTEM_CHECK_MIN_CHARS:
+        return False
+    return billed_input_tokens < sent_chars / CHARS_PER_TOKEN_FLOOR
+
+
 def tool_names(tools):
     return sorted(t["name"] for t in tools or [])
 
@@ -208,6 +226,7 @@ class Conversation:
 
         # Everything but tools and model, so retool() can resume with the same.
         session_system = copilot_system(system or "")
+        self.system_sent_chars = len(session_system)
         self.session_kwargs = dict(
             available_tools=ToolSet().add_custom("*"),
             system_message={"mode": "replace", "content": session_system or "You are a helpful assistant."},
@@ -918,6 +937,12 @@ def messages_endpoint():
         conv.loose_sigs = conv.loose_sigs + [message_signature(assistant, user_text=False)]
         log.info("%s: done %s in %.1fs, in=%d out=%d cache_read=%d cache_write=%d",
                  conv.id, stop, time.monotonic() - t0, usage[0], usage[1], usage[2], usage[3])
+        billed_input = usage[0] + usage[2] + usage[3]
+        if path.startswith("fresh") and billed_input and system_prompt_missing(conv.system_sent_chars, billed_input):
+            log.error("%s: system-prompt-missing: sent %d chars of system prompt, Copilot billed %d input "
+                      "tokens in all; the model most likely never saw it. Check copilot_system() against "
+                      "a dump of this request (STATUS 2026-12-03)",
+                      conv.id, conv.system_sent_chars, billed_input)
         if not body.get("tools") and stop == "end_turn":
             # Side calls with no tools (auto mode's classifier, titles) are
             # one-shot. Left open, every classifier check kept a Copilot

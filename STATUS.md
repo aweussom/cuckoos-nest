@@ -313,6 +313,16 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   - Main session, `-p` with Claude Code's 7,183-character SDK prompt:
     21,752 tokens written before the fix, 25,000 after. The interactive
     TUI's system prompt is much larger and was missing too [INFERRED].
+  - Alarm for the drop coming back [OBSERVED 2026-12-04]: on the first
+    turn of a fresh session with 4,000+ characters of system prompt, the
+    bridge logs `system-prompt-missing` when Copilot billed fewer input
+    tokens than one per 10 characters of it; the launcher repeats it on
+    exit. Live: the header with trailing words added (slips past the shape
+    filter) was dropped again, billed 3,437 tokens for 141,646 characters,
+    and the alarm fired; the normal header, 50,630 tokens, no alarm. It is
+    blind where tools outweigh the system prompt (main `-p` session:
+    7,107 characters against ~21,700 tokens of tools and messages); the
+    classifier is the canary.
   - The classifier does not push the main session out of the cache: in
     the Opus benchmark logs the main session's cache_read kept growing
     across classifier calls (37,619, classifier, 40,750, classifier,

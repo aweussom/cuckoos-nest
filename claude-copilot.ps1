@@ -338,5 +338,14 @@ try {
     # its child. Killing only the stub can leave the bridge up.
     & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null
     Remove-Item $pidFile -ErrorAction SilentlyContinue
+    # The bridge logs this when Copilot billed far fewer tokens than the
+    # system prompt it sent: the model ran without it (STATUS 2026-12-03).
+    # Said here because nobody reads the log of a session that worked.
+    if ($log -and (Test-Path $log)) {
+        $missing = @(Select-String -Path $log -Pattern 'system-prompt-missing' -SimpleMatch)
+        if ($missing.Count) {
+            Write-Host "[!] $($missing.Count) request(s) ran without their system prompt; see 'system-prompt-missing' in $log" -ForegroundColor Yellow
+        }
+    }
 }
 exit $claudeExit

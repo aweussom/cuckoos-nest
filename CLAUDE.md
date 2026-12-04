@@ -41,7 +41,13 @@ the measurements.
   shape (`name: k=v; k=v;`), not by name, and logs each name once (STATUS
   2026-12-03).
   Any change to how the system prompt is built gets the codeword check:
-  that header, then "The codeword is X", on a `claude-` model.
+  that header, then "The codeword is X", on a `claude-` model. If the
+  header changes shape and slips past, the bridge logs
+  `system-prompt-missing` (billed input far below the system prompt's
+  size; prompts of 4,000+ characters, first turn) and the launcher says so
+  on exit. The check cannot see a drop where tool definitions outweigh the
+  system prompt (the main `-p` session); the auto mode classifier, with no
+  tools and a ~141k-character prompt, is the canary.
 - **Answer parked tool calls in the model's order,** one at a time. The loop
   in `plan_request` says why. Do not parallelise or reorder it.
 - **The launcher has no `param()` block** and never calls `Set-Location`.
@@ -72,7 +78,8 @@ tests. Every other check above talks to the live Copilot
 runtime and spends AI credits. A change to `bridge.py` is validated by a
 `claude-copilot.ps1 -p` run that uses tools (Read, Edit, Bash), then checking
 `logs/bridge-<date>-<time>-<port>.log` for `fresh` / `resume` / `continue`.
-`fresh-flattened` in the middle of a session is the thing to chase.
+`fresh-flattened` in the middle of a session is the thing to chase, and
+`system-prompt-missing` anywhere.
 
 ## Writing
 

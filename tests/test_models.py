@@ -100,6 +100,12 @@ def main():
     for line in prose:
         check(f"6 prose kept: {line[:20]}", bridge.copilot_system(line), line)
 
+    log.info("a system prompt missing from the bill is flagged (numbers from 2026-12-03)")
+    check("7 dropped classifier", bridge.system_prompt_missing(141298, 3437), True)
+    check("7 arrived classifier", bridge.system_prompt_missing(141298, 47286 + 4), False)
+    check("7 arrived main -p", bridge.system_prompt_missing(7107, 25004), False)
+    check("7 short prompt unchecked", bridge.system_prompt_missing(80, 3), False)
+
     if FAILED:
         log.error("%d check(s) failed: %s", len(FAILED), ", ".join(FAILED))
         sys.exit(1)
