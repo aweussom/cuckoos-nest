@@ -241,8 +241,9 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
   - Auto mode with the classifier on Sol (`-BridgeSmallModel sol`,
     `--permission-mode auto`): curl to example.com and the tests ran, two
     classifier calls of 11 output tokens each, cut at `</block>`. Each
-    logged 30,781 uncached input and no cache read, ~$0.06 a check
-    [usage of one-shot calls has been wrong before; not checked].
+    logged 30,781 uncached input and no cache read, ~$0.06 a check.
+    Confirmed 2026-12-05 with Copilot's own price (below): 6.5 AI credits
+    a check.
   - Haiku as small model: see TODONT.
 - SDK 1.0.35 (CLI 1.0.112), in a worktree [OBSERVED 2026-12-02]: the
   private imports resolve, offline tests pass, and a headless run with
@@ -351,6 +352,37 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     across classifier calls (37,619, classifier, 40,750, classifier,
     42,450, ...). Each classifier check is its own one-shot Copilot
     session already.
+- Auto mode classifier, headless, SDK 1.0.35, Claude Code 2.1.334, Sol as
+  main model [OBSERVED 2026-12-05]. 17 runs on a scratch repo, each 6 to 9
+  Bash calls the classifier checks (branch, tests, sed, echo, commit):
+  - It works in two stages. Stage 1 has `max_tokens=64` and asks for
+    `<severity>N</severity>` and nothing else (0 to 100, 50 is the
+    boundary). Stage 2 has `max_tokens=8192` and asks for `<thinking>`,
+    the severity and, when blocking, a `<category>`. Stage 2 ran only
+    after a stage 1 answer that started with a sentence of reasoning
+    before the tag; Claude Code discards that answer [INFERRED from the
+    order of the calls; Anthropic would have cut it at 64 tokens].
+  - On claude-sonnet-5.5, about 104 checks: no empty answer (out=0) at
+    all, so the 6 of 113 from 2026-12-04 did not come back. Stage 1
+    answered with reasoning first 2 times out of 87 (58 and 68 output
+    tokens, the right tag at the end); both times stage 2 answered in the
+    right shape and the Bash call ran.
+  - One run (the first, before replies were dumped) exited 1: two
+    classifier calls in a row of 85 and 91 output tokens, then "auto mode
+    got no usable answer from `claude-sonnet-5`" and
+    `auto_mode_unchecked`. What the second answer said is not known.
+  - The bridge now dumps non-streamed replies next to requests when
+    `BRIDGE_DUMP_DIR` is set, and logs Copilot's price per call
+    (`aiu=` on the `done` line, from `total_nano_aiu`) and the
+    `content_filter_triggered` flag.
+  - Price per check, same task, 8 checks each: claude-sonnet-5.5 8.18
+    AI credits in all (1.02 a check; 47,195 tokens read from the cache
+    every time); gpt-6.2-sol 52.12 (6.51 a check; 30,755 uncached input
+    every time, cache never read). The main Sol session cost 8.3 to 8.9
+    credits in both runs. Sol as main model reads its own cache normally
+    (13,000+ per call); only the one-shot sessions never do, so on GPT the
+    cache looks scoped to one session [INFERRED]. 22 Sol checks, all
+    11-token bare tags.
 
 ## Not verified
 

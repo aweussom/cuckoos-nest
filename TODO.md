@@ -28,23 +28,26 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       one task, one mistake (removed a parameter the test uses).
 - [x] **Default main model:** Sol, the owner's call on 2026-12-04 (same
       cost per pass as Opus). `-BridgeModel opus` for Opus.
-- [ ] **Empty classifier answers.** 6 of 113 classifier calls answered
+- [ ] **Unusable classifier answers.** 6 of 113 classifier calls answered
       nothing on 2026-12-04 (1 of 102 before the fix), and Claude Code
-      then refuses the Bash call (`auto_mode_unchecked`, run exits 1). The
-      bridge now logs the finish reason; grep `finished with` in the next
-      runs. If it is `content_filter`, consider one retry of a tool-less
-      call that came back empty.
+      then refuses the Bash call (`auto_mode_unchecked`, run exits 1).
+      2026-12-05, ~104 checks on Sonnet: no empty answer, but one run
+      exited 1 the same way after a stage 1 and a stage 2 answer of 85 and
+      91 tokens (STATUS). The bridge now logs odd finish reasons and the
+      content filter flag (grep `finished with`), and dumps replies with
+      `BRIDGE_DUMP_DIR`. Next time it happens with dumps on, read the
+      stage 2 reply. Do not rewrite classifier replies in the bridge on a
+      guess: an over-long stage 1 answer goes to stage 2 on Anthropic too.
 - [ ] **Watch for behaviour changes on Claude models.** With the system
       prompt arriving, Claude models now get Claude Code's full
       instructions for the first time. Expect more tokens per fresh session
       (cached after) and different behaviour, possibly better. The auto
       mode classifier now has its rules, so it may block things it let
       through before.
-- [ ] **Auto mode classifier cost on GPT.** With `-BridgeSmallModel sol`
-      each check logged 30,781 uncached input tokens (~$0.06) and no cache
-      read. GPT got the system prompt all along, so the number is likely
-      real; why the GPT path never reads the cache is open. Only matters
-      if the small model is GPT; the default (sonnet) is unaffected.
+- [x] **Auto mode classifier cost on GPT.** Measured 2026-12-05 with
+      Copilot's own price: 6.5 AI credits a check on Sol against 1.0 on
+      Sonnet; Sol never reads the cache across one-shot sessions. Not
+      worth it (TODONT). The default (sonnet) stays.
 
 ## Backlog
 

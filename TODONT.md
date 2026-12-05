@@ -117,6 +117,20 @@ If Haiku is wanted for titles, split the launcher's slots instead (Haiku
 slot to Haiku, Sonnet slot left on Sonnet). Not done; there was nothing to
 save in these runs.
 
+## Sol (or any GPT) as the small model
+
+`-BridgeSmallModel sol` works, and it costs 6.4 times as much per auto mode
+check [OBSERVED 2026-12-05, SDK 1.0.35, Claude Code 2.1.334, Copilot's own
+price from `total_nano_aiu`]. Same scratch task, 8 classifier checks each:
+claude-sonnet-5.5 8.18 AI credits (1.02 a check), gpt-6.2-sol 52.12 (6.51
+a check). Each check is a one-shot Copilot session. On Sonnet it reads
+47,195 tokens of the classifier's rules from the cache every time; on Sol it
+is billed 30,755 uncached input tokens every time and never reads the cache,
+although the main Sol session reads its own cache fine. The main session
+of the whole run cost 8.3 to 8.9 credits, so a Sol classifier made the run
+about 7 times dearer. Sol's answers were fine (22 checks, all bare tags).
+Revisit only if Copilot starts sharing GPT's cache across sessions.
+
 ## Living inside agentry
 
 The bridge started as a branch of agentry. Agentry's `Backend` contract is

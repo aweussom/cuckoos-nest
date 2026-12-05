@@ -281,13 +281,16 @@ class Conversation:
         elif isinstance(d, ExternalToolRequestedData):
             self.events.put(("tool_requested", (d.tool_call_id, d.request_id)))
         elif isinstance(d, AssistantUsageData):
-            if d.finish_reason not in NORMAL_FINISH_REASONS:
+            if d.finish_reason not in NORMAL_FINISH_REASONS or d.content_filter_triggered:
                 # 6 of 113 classifier calls answered nothing on 2026-12-04;
                 # content_filter is the suspect (TODO.md). Name it.
-                log.warning("%s: model call finished with %r, %d output tokens", self.id,
-                            d.finish_reason, d.output_tokens or 0)
+                log.warning("%s: model call finished with %r (content filter %r), %d output tokens",
+                            self.id, d.finish_reason, d.content_filter_triggered, d.output_tokens or 0)
             self.events.put(("usage", (d.input_tokens or 0, d.output_tokens or 0,
                                        d.cache_read_tokens or 0, d.cache_write_tokens or 0)))
+            # Copilot's own price for the call, in billionths of an AI credit.
+            nano_aiu = d.copilot_usage.total_nano_aiu if d.copilot_usage else None
+            self.events.put(("cost", nano_aiu or 0))
         elif isinstance(d, SessionErrorData):
             self.events.put(("error", d.message or "unknown session error"))
         elif isinstance(d, SessionIdleData):
@@ -509,8 +512,8 @@ def run_turn(conv, start):
             elif kind == "tool_requested":
                 call_id, request_id = payload
                 requested[call_id] = request_id
-            elif kind == "usage":
-                yield ("usage", payload)
+            elif kind in ("usage", "cost"):
+                yield (kind, payload)
             elif kind == "error":
                 yield ("error", payload)
                 return
@@ -886,11 +889,12 @@ def require_token():
 def messages_endpoint():
     reap_parked()
     body = request.get_json(force=True)
+    dump_name = None
     if DUMP_DIR:
         # Feasibility debugging: the exact shape Claude Code sends. Contains
         # prompts and file contents; scratch only.
-        name = f"{time.strftime('%H%M%S')}-{uuid.uuid4().hex[:6]}.json"
-        with open(os.path.join(DUMP_DIR, name), "w", encoding="utf-8") as f:
+        dump_name = f"{time.strftime('%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        with open(os.path.join(DUMP_DIR, dump_name + ".json"), "w", encoding="utf-8") as f:
             json.dump(body, f, indent=1)
     stream = bool(body.get("stream"))
     t0 = time.monotonic()
@@ -909,6 +913,7 @@ def messages_endpoint():
         assistant message's signature so the next call matches."""
         text_parts, tool_uses = [], []
         usage = [0, 0, 0, 0]
+        nano_aiu = 0
         stop = "end_turn"
         for kind, payload in run_turn(conv, start):
             if kind == "text":
@@ -929,6 +934,8 @@ def messages_endpoint():
                 # Copilot's input count includes cached tokens, Anthropic's
                 # does not; Claude Code adds them up for its context gauge.
                 usage[0] = max(0, usage[0] - payload[2] - payload[3])
+            elif kind == "cost":
+                nano_aiu += payload
             elif kind == "error":
                 log.error("%s: %s", conv.id, payload)
                 yield ("text", f"\n[bridge error] {payload}")
@@ -943,8 +950,9 @@ def messages_endpoint():
                      + [{"type": "tool_use", "id": cid} for cid, _, _ in tool_uses]}
         conv.sigs = conv.sigs + [message_signature(assistant)]
         conv.loose_sigs = conv.loose_sigs + [message_signature(assistant, user_text=False)]
-        log.info("%s: done %s in %.1fs, in=%d out=%d cache_read=%d cache_write=%d",
-                 conv.id, stop, time.monotonic() - t0, usage[0], usage[1], usage[2], usage[3])
+        log.info("%s: done %s in %.1fs, in=%d out=%d cache_read=%d cache_write=%d aiu=%.6f",
+                 conv.id, stop, time.monotonic() - t0, usage[0], usage[1], usage[2], usage[3],
+                 nano_aiu / 1e9)
         billed_input = usage[0] + usage[2] + usage[3]
         if path.startswith("fresh") and billed_input and system_prompt_missing(conv.system_sent_chars, billed_input):
             log.error("%s: system-prompt-missing: sent %d chars of system prompt, Copilot billed %d input "
@@ -987,11 +995,17 @@ def messages_endpoint():
             log.info("%s: cut the reply at stop sequence %r", conv.id, stop_sequence)
         if body_text:
             content.insert(0, {"type": "text", "text": body_text})
-        return jsonify({"id": msg_id, "type": "message", "role": "assistant", "model": conv.model,
-                        "content": content, "stop_reason": stop, "stop_sequence": stop_sequence,
-                        "usage": {"input_tokens": usage[0], "output_tokens": usage[1],
-                                  "cache_read_input_tokens": usage[2],
-                                  "cache_creation_input_tokens": usage[3]}})
+        reply = {"id": msg_id, "type": "message", "role": "assistant", "model": conv.model,
+                 "content": content, "stop_reason": stop, "stop_sequence": stop_sequence,
+                 "usage": {"input_tokens": usage[0], "output_tokens": usage[1],
+                           "cache_read_input_tokens": usage[2],
+                           "cache_creation_input_tokens": usage[3]}}
+        if dump_name:
+            # The reply as Claude Code gets it, next to the request; streamed
+            # replies are not dumped.
+            with open(os.path.join(DUMP_DIR, dump_name + ".reply.json"), "w", encoding="utf-8") as f:
+                json.dump({"raw_text": "".join(text), "reply": reply}, f, indent=1)
+        return jsonify(reply)
 
     if body.get("stop_sequences"):
         log.warning("%s: stop_sequences %r on a streamed request are not applied; only non-streamed "
