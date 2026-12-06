@@ -297,6 +297,27 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     tokens; Sol, which had the prompt both times, $6.18 -> $5.78.
   - Classifier (Sonnet) calls now read 47,195 tokens from the cache every
     time; $0.05 to $0.54 a run.
+  - Main model only, split from the same logs [OBSERVED 2026-12-06,
+    re-read]:
+
+    | | Opus | Sol |
+    |---|---|---|
+    | Model calls | 158 | 302 |
+    | Output tokens | 115,865 | 83,130 |
+    | Uncached input | 332 | 467,252 |
+    | Cache read | 7.1 M | 14.1 M |
+    | Cache write | 402k | 444k |
+    | All tokens | 7.7 M | 15.1 M |
+    | Cost | $5.75 | $4.28 |
+
+    Sol wrote fewer output tokens on 3 of 4 tasks; more on raw-reload-503,
+    which it failed. So "Sol uses fewer tokens" holds for output (28%
+    fewer) and not in total (2x, from twice the calls each re-reading the
+    context). Whether Copilot's output count for Sol includes reasoning
+    tokens is not known; the usage event has a separate `reasoning_tokens`
+    field that the bridge does not log. Prices: Sol $2 / $0.10 / $2.50 /
+    $10 per 1M up to 272k tokens of prompt, $4 / $0.20 / $5 / $15 above
+    [DOCUMENTED docs.github.com models-and-pricing, read 2026-12-06].
   - Two Opus runs passed but exited 1: "Auto mode could not check some
     actions Claude tried, so they did not run: Bash.
     [auto_mode_unchecked]". Classifier calls that answered nothing

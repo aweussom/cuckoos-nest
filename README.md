@@ -116,14 +116,18 @@ Now and then the classifier answers with a sentence before its verdict. Claude C
 
 ## Cost
 
-Copilot bills per token in AI credits, 1 credit = $0.01. From [GitHub's pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing), read 2026-11-26, per million tokens:
+Copilot bills per token in AI credits, 1 credit = $0.01. From [GitHub's pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing), read 2026-12-06, per million tokens:
 
 | Model | Input | Cached input | Cache write | Output |
 |---|---|---|---|---|
+| gpt-6.2-sol, prompt up to 272k tokens | $2.00 | $0.10 | $2.50 | $10.00 |
+| gpt-6.2-sol, prompt over 272k tokens | $4.00 | $0.20 | $5.00 | $15.00 |
 | claude-opus-5.5 | $4.00 | $0.20 | $5.00 | $20.00 |
 | claude-sonnet-5.5 | $2.00 | $0.10 | $2.50 | $10.00 |
 
-Sonnet is half price on everything, which is what `-BridgeModel sonnet` is for. The bridge log has Copilot's own price for every call, `aiu=` on each `done` line, in credits; that is what you were actually billed. A cache read is a twentieth of fresh input on Opus, so a session that stays on one Copilot session is a lot cheaper than one that keeps falling back. The page does not say which plans include which models; check your own model list. Prices change, so check the page before you trust the table.
+Sonnet is half price on everything, which is what `-BridgeModel sonnet` is for. Sol costs the same as Sonnet up to 272k tokens of prompt.
+
+Sol is said to use fewer tokens than Claude models. Through Claude Code, on four real bug fixes (2 runs each, 2026-12-04), that held for output only. Sol wrote 28% fewer output tokens than Opus (83k against 116k), but it made nearly twice as many model calls (302 against 158). Every call re-reads the context, so it used twice the tokens in all (15.1M against 7.7M), mostly cache reads. Its main session still cost 26% less ($4.28 against $5.75), because of the price. How Sol does in its own harness I have not measured. The bridge log has Copilot's own price for every call, `aiu=` on each `done` line, in credits; that is what you were actually billed. A cache read is a twentieth of fresh input on Opus, so a session that stays on one Copilot session is a lot cheaper than one that keeps falling back. The page does not say which plans include which models; check your own model list. Prices change, so check the page before you trust the table.
 
 ## Uninstall
 
