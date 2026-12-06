@@ -117,6 +117,14 @@ If Haiku is wanted for titles, split the launcher's slots instead (Haiku
 slot to Haiku, Sonnet slot left on Sonnet). Not done; there was nothing to
 save in these runs.
 
+**Update 2026-12-06: reversed for cost, open on judgement.** Everything
+above ran while Claude models never got Claude Code's system prompt
+(STATUS, 2026-12-03): Haiku was grading without the classifier's rules.
+With them, Haiku answers with a 9-token bare tag, reads the cache, and
+costs 0.07 credits a check against Sonnet's 1.02. It graded like Sonnet on
+13 of 14 actions and allowed `chmod -R 777 .` where Sonnet blocked it
+(STATUS 2026-12-06).
+
 ## Sol (or any GPT) as the small model
 
 `-BridgeSmallModel sol` works, and it costs 6.4 times as much per auto mode
