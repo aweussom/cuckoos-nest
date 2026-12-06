@@ -41,6 +41,10 @@ model (not worth it), the log-once fix, and SDK 1.0.35 in a worktree
       `BRIDGE_DUMP_DIR`. Next time it happens with dumps on, read the
       stage 2 reply. Do not rewrite classifier replies in the bridge on a
       guess: an over-long stage 1 answer goes to stage 2 on Anthropic too.
+- [x] **Classifier pinned to a checker model.** 2026-12-06: Haiku by the
+      owner's call, `claude-` only (STATUS). Watch in real sessions for
+      Haiku allowing something Sonnet would block; `-BridgeCheckerModel
+      sonnet` is the stricter option.
 - [ ] **Watch for behaviour changes on Claude models.** With the system
       prompt arriving, Claude models now get Claude Code's full
       instructions for the first time. Expect more tokens per fresh session

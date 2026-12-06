@@ -13,7 +13,7 @@ Copilot dropped `claude-sonnet-5` for `claude-sonnet-5.5` [OBSERVED
 2026-11-25]. Since 2026-12-02 the model options take a family name
 (`opus`, `sonnet`, `sol`, ...) that resolves to the newest model of the
 family when the bridge starts, and the defaults are `sol` (since 2026-12-04, `opus` before; Claude Code assumes a 1M window for it, Copilot lists 1,050,000 [OBSERVED 2026-12-04, SDK model list]), `sonnet` and
-`sonnet`. Explore and Plan subagents go to `--subagent-model` instead of
+`sonnet`, and auto mode's classifier goes to `haiku` since 2026-12-06. Explore and Plan subagents go to `--subagent-model` instead of
 the main model. Copilot also offers `claude-haiku-5.5` [OBSERVED 2026-12-02].
 Everything below that names `claude-sonnet-5` was measured on that model
 and has not been rerun on 5.5.
@@ -430,6 +430,19 @@ allows those measured ok on the CLI it runs. The prefixes `claude-` and
     answer as unchecked: the action does not run, a headless run exits 1
     [the 6 of 113 on 2026-12-04 being the same: INFERRED]. A retry would
     not help.
+- Checker routing [OBSERVED 2026-12-06]: the bridge sends auto mode's
+  classifier (no tools, identity line "You are a security monitor for
+  autonomous AI coding agents") to `--checker-model`, default `haiku`,
+  whatever it asks for, and refuses to start with a non-`claude-` checker.
+  Headless auto mode runs: default flags, the classifier asked for
+  claude-sonnet-5.5 and went to claude-haiku-5.5, 8 checks 1.15 credits
+  with a cold cache; `-BridgeSmallModel sol`, it asked for gpt-6.2-sol
+  and went to claude-haiku-5.5, 1.14 credits (6.5 a check before).
+  `-BridgeCheckerModel sol`: the bridge exits naming TODONT. One Haiku
+  check wrote 149 output tokens instead of 11, with no stage 2 after it;
+  not dumped. If Claude Code changes the identity line the classifier
+  falls back to the Sonnet slot, and the bridge warns once on a tool-less
+  request of 50,000+ characters it does not recognise.
 
 ## Not verified
 

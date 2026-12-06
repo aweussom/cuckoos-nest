@@ -106,6 +106,19 @@ def main():
     check("7 arrived main -p", bridge.system_prompt_missing(7107, 25004), False)
     check("7 short prompt unchecked", bridge.system_prompt_missing(80, 3), False)
 
+    log.info("auto mode's classifier is recognised by no tools plus its identity line")
+    checker_line = bridge.CHECKER_IDENTITY + ".\n\n## Context\n\n" + "rules " * 25_000
+    classifier = system(BILLING_MAIN, checker_line)
+    a_tool = [{"name": "Bash", "input_schema": {}}]
+    check("8 classifier", bridge.is_checker_request(classifier, []), True)
+    check("8 classifier with tools is not", bridge.is_checker_request(classifier, a_tool), False)
+    check("8 main session", bridge.is_checker_request(system(BILLING_MAIN, SDK_LINE, MAIN_LINE), []), False)
+    check("8 canary quiet on the classifier", bridge.checker_canary(classifier, []), False)
+    changed = system(BILLING_MAIN, "You are a safety reviewer.\n" + "rules " * 25_000)
+    check("8 canary on a changed identity", bridge.checker_canary(changed, []), True)
+    check("8 canary quiet on a small side call", bridge.checker_canary(system(BILLING_MAIN, MAIN_LINE), []), False)
+    check("8 canary quiet with tools", bridge.checker_canary(changed, a_tool), False)
+
     if FAILED:
         log.error("%d check(s) failed: %s", len(FAILED), ", ".join(FAILED))
         sys.exit(1)

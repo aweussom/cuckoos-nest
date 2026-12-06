@@ -2,8 +2,9 @@
 # Run Claude Code on GitHub Copilot models through bridge.py.
 # Background and measurements: docs/FEASIBILITY-2026-11-09.md.
 #
-#   .\claude-copilot.ps1                        # interactive claude on the newest Opus
+#   .\claude-copilot.ps1                        # interactive claude on the newest GPT Sol
 #   .\claude-copilot.ps1 -BridgeModel opus      # a family: its newest model on Copilot
+#   .\claude-copilot.ps1 -BridgeCheckerModel sonnet     # auto mode's classifier (claude- only)
 #   .\claude-copilot.ps1 -BridgeModel claude-opus-5.5   # or an exact Copilot id
 #   .\claude-copilot.ps1 -BridgeSubagentModel ""        # Explore/Plan inherit the main model
 #   .\claude-copilot.ps1 -c                     # everything else goes to claude as-is
@@ -35,6 +36,9 @@ $BridgeModel = "sol"
 $BridgeSmallModel = "sonnet"
 # Explore and Plan would inherit the main model; "" lets them.
 $BridgeSubagentModel = "sonnet"
+# Auto mode's classifier, whatever model it asks for; the bridge takes only
+# claude- models for it (cost and grading: STATUS 2026-12-06).
+$BridgeCheckerModel = "haiku"
 $BridgeStop = $false
 $ClaudeArgs = @()
 $i = 0
@@ -57,6 +61,11 @@ while ($i -lt $args.Count) {
     }
     if ($a -ieq '-BridgeSubagentModel') {
         $BridgeSubagentModel = [string]$args[$i + 1]
+        $i += 2
+        continue
+    }
+    if ($a -ieq '-BridgeCheckerModel') {
+        $BridgeCheckerModel = [string]$args[$i + 1]
         $i += 2
         continue
     }
@@ -226,7 +235,7 @@ $tokenBytes = [byte[]]::new(32)
 $token = [Convert]::ToHexString($tokenBytes)
 $authHeader = @{ Authorization = "Bearer $token" }
 
-Write-Host "Starting harness bridge on $baseUrl (model $BridgeModel, small $BridgeSmallModel, subagents $BridgeSubagentModel), expecting it up within ~30 s"
+Write-Host "Starting harness bridge on $baseUrl (model $BridgeModel, small $BridgeSmallModel, subagents $BridgeSubagentModel, checker $BridgeCheckerModel), expecting it up within ~30 s"
 Write-Host "  log: $log"
 # Start-Process passes this process's environment on. Set the token only
 # around the call, so it does not stay in the caller's session.
@@ -234,7 +243,7 @@ $env:BRIDGE_TOKEN = $token
 try {
     $proc = Start-Process -FilePath $python -WindowStyle Hidden -PassThru `
         -WorkingDirectory $PSScriptRoot `
-        -ArgumentList @((Join-Path $PSScriptRoot 'bridge.py'), '--port', $port, '--model', $BridgeModel, '--small-model', $BridgeSmallModel, '--subagent-model', "`"$BridgeSubagentModel`"") `
+        -ArgumentList @((Join-Path $PSScriptRoot 'bridge.py'), '--port', $port, '--model', $BridgeModel, '--small-model', $BridgeSmallModel, '--subagent-model', "`"$BridgeSubagentModel`"", '--checker-model', $BridgeCheckerModel) `
         -RedirectStandardError $log -RedirectStandardOutput "$log.out"
 } catch {
     Remove-Item $pidFile -ErrorAction SilentlyContinue
@@ -279,7 +288,7 @@ try {
     $BridgeModel = [string]$resolved.default
     $BridgeSmallModel = [string]$resolved.small
     $subagentShown = if ($resolved.subagent) { [string]$resolved.subagent } else { 'inherit the main model' }
-    Write-Host "Models: main $BridgeModel, small $BridgeSmallModel, Explore/Plan $subagentShown"
+    Write-Host "Models: main $BridgeModel, small $BridgeSmallModel, Explore/Plan $subagentShown, auto mode checker $([string]$resolved.checker)"
 
     # Environment for this claude process only, restored in finally. A cloud
     # provider switch would make Claude Code ignore ANTHROPIC_BASE_URL, and a
@@ -299,8 +308,8 @@ try {
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
         # Auto mode's server-side check never answers through the bridge, and
         # an action without a verdict is refused. With 0, Claude Code sends
-        # its own classifier requests instead; they go through the bridge to
-        # the small model like any other call (verified 2026-11-10).
+        # its own classifier requests instead; the bridge sends them to
+        # -BridgeCheckerModel whatever they ask for (2026-12-06).
         CLAUDE_CODE_AUTO_MODE_SERVER             = '0'
         # claude.ai connectors cannot load with an API key set; this stops
         # Claude Code warning about it at every start (2.1.321).

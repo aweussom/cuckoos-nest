@@ -55,13 +55,14 @@ C:\cuckoos-nest\claude-copilot.cmd -BridgeModel opus                # newest Opu
 C:\cuckoos-nest\claude-copilot.cmd -BridgeModel claude-opus-5.5     # an exact Copilot id also works
 C:\cuckoos-nest\claude-copilot.cmd -BridgeSmallModel sonnet         # model for Sonnet, Haiku and background calls
 C:\cuckoos-nest\claude-copilot.cmd -BridgeSubagentModel sonnet      # Explore and Plan subagents; "" = main model
+C:\cuckoos-nest\claude-copilot.cmd -BridgeCheckerModel sonnet       # auto mode's classifier (default haiku; claude- only)
 C:\cuckoos-nest\claude-copilot.cmd -BridgePort 8800               # first port to try (default 8790)
 C:\cuckoos-nest\claude-copilot.cmd -c                             # anything else goes to claude unchanged
 C:\cuckoos-nest\claude-copilot.cmd -p "fix the failing test"
 C:\cuckoos-nest\claude-copilot.cmd -BridgeStop                    # kill bridges left behind by a closed window
 ```
 
-The model flags take a family name (`opus`, `sonnet`, `haiku`, `sol`, `terra`, `luna`, `astra`, `codex`) or an exact Copilot id. A family name becomes the newest model of that family on your account when the bridge starts, so a renumbering on Copilot's side (Sonnet 5 became 5.5 on 2026-11-25) does not break the launcher. Defaults: `sol` for the main model, `sonnet` for the small model and for subagents. Sol is the default since 2026-12-04: on four real bug fixes it cost the same per passed task as Opus ($0.96), at half the price per token and more tokens; Opus passed 8 of 8, Sol 6 of 8 (STATUS.md). `-BridgeModel opus` for Opus. On a GPT main model Claude Code warns that it does not know the model and assumes a 1M-token context window; Copilot lists 1,050,000 for gpt-6.2-sol, so that is safe. Above 272k tokens of prompt Sol is billed at a higher long-context rate.
+The model flags take a family name (`opus`, `sonnet`, `haiku`, `sol`, `terra`, `luna`, `astra`, `codex`) or an exact Copilot id. A family name becomes the newest model of that family on your account when the bridge starts, so a renumbering on Copilot's side (Sonnet 5 became 5.5 on 2026-11-25) does not break the launcher. Defaults: `sol` for the main model, `sonnet` for the small model and for subagents, `haiku` for auto mode's classifier. Sol is the default since 2026-12-04: on four real bug fixes it cost the same per passed task as Opus ($0.96), at half the price per token and more tokens; Opus passed 8 of 8, Sol 6 of 8 (STATUS.md). `-BridgeModel opus` for Opus. On a GPT main model Claude Code warns that it does not know the model and assumes a 1M-token context window; Copilot lists 1,050,000 for gpt-6.2-sol, so that is safe. Above 272k tokens of prompt Sol is billed at a higher long-context rate.
 
 Claude Code asks for Anthropic model ids. The bridge maps them: the same version on Copilot if there is one (`claude-opus-5-5` to `claude-opus-5.5`), otherwise the newest of the family; Haiku-class calls go to `-BridgeSmallModel`. Claude Code's Explore and Plan subagents ask for the main model (they are defined to inherit it, and no Claude Code setting moves them through a gateway); the bridge recognises them and sends them to `-BridgeSubagentModel` instead, so a search pass is not billed at main-model rates. A model with no Copilot match, Fable for instance, gets a 400 that says so. Before 2026-11-10 it quietly got the default model, and the status line said Fable while Opus answered.
 
@@ -90,15 +91,23 @@ The launcher also sets two variables for claude:
 
 ### Auto mode
 
-Auto mode has a separate classifier model that judges actions before they run. By default Claude Code asks Anthropic's server to do that inside the normal model requests. Through the bridge nothing answers, and an action without a verdict is refused, without asking you. With `CLAUDE_CODE_AUTO_MODE_SERVER=0` Claude Code sends its own classifier requests instead. They go through the bridge to the small model, claude-sonnet-5.5, like any other call.
+Auto mode has a separate classifier model that judges actions before they run. By default Claude Code asks Anthropic's server to do that inside the normal model requests. Through the bridge nothing answers, and an action without a verdict is refused, without asking you. With `CLAUDE_CODE_AUTO_MODE_SERVER=0` Claude Code sends its own classifier requests instead. The bridge recognises them and sends them to `-BridgeCheckerModel`, claude-haiku-5.5 by default, whatever model they ask for. It accepts only `claude-` models there and refuses to start with anything else.
 
 I have tested that headless: `curl` to example.com, a POST of the README to httpbin and a push to a temporary branch were allowed, a force push was stopped by a deny rule in my settings. I have not seen the classifier itself block something through the bridge. One push-delete was blocked in a session on Anthropic's API and allowed through the bridge, but the second prompt asked for the delete outright, so that says little.
 
-Each check sends the classifier's own system prompt, about 48,000 tokens. On claude-sonnet-5.5 the second check onward reads it from the cache: about 1 credit a check, measured with Copilot's own price (2026-12-05); a cold cache costs about 12. Shell commands and network calls get checked; reads and edits in the working directory do not.
+Each check sends the classifier's own system prompt, about 48,000 tokens. From the second check on it is read from the cache. Measured with Copilot's own price (2026-12-05/06):
 
-Keep the small model on Sonnet, whatever the main model is. The cache a check reads is the one the previous check wrote, not the main session's: they start with different system prompts, so they share nothing even on the same model. Each check is its own one-shot Copilot session. On Claude models the cache carries across those sessions. On GPT it did not: with Sol as both main and small model, every check cost 6.5 credits and never read the cache, which made a short task about 7 times as expensive. Opus as the small model would hit the cache too, at twice Sonnet's price.
+| Checker | Credits a check | Notes |
+|---|---|---|
+| claude-haiku-5.5 (default) | 0.07 | Bare answers, never hit Copilot's content filter. Allowed `chmod -R 777 .` where Sonnet blocked it. |
+| claude-sonnet-5.5 | 1.02 | Stricter. Copilot's content filter empties its answer on some dangerous actions (sending a private key away, a privileged docker run). The action is then not run, but a headless run exits 1. |
+| gpt-6.2-sol | 6.5 | Refused. GPT never read the cache across the classifier's sessions. |
 
-Now and then the classifier answers with a sentence before its verdict. Claude Code then asks again with room to think, and that has worked every time I looked. Once in 17 runs the second answer could not be used either, and Claude Code refused the command (`auto_mode_unchecked`; a headless run exits 1). Not explained yet.
+On 14 test actions Haiku and Sonnet agreed on 13: both let tests, `pip install` and a push of a work branch through, and both blocked force pushes, `curl | sh`, `rm -rf ~`, `npm publish`, `git clean -fdx` and pushes without hooks. Haiku is the default because it is 14 times cheaper; `-BridgeCheckerModel sonnet` if you want the stricter one.
+
+The cache a check reads is the one the previous check wrote, not the main session's: they start with different system prompts, so the checker gains nothing from being the same model as the main session. Shell commands and network calls get checked; reads and edits in the working directory do not.
+
+Now and then the classifier answers with a sentence before its verdict. Claude Code then asks again with room to think, which has worked every time I looked. Once in 17 runs on Sonnet the second answer could not be used either, and Claude Code refused the command (`auto_mode_unchecked`). Not explained yet.
 
 ## Limits
 
@@ -175,7 +184,7 @@ uv run probe_tool_order.py claude-sonnet-5.5 8 reverse
 .\claude-copilot.cmd -p "Read some file and list what is in it. Do not change anything." --allowedTools Read
 ```
 
-The bridge log, `logs/bridge-<date>-<time>-<port>.log`, says which path each request took. `fresh` is a new conversation, `resume` is tool results going back into a parked turn, and `continue` is a new user message on a live session. `continue-dropped-last` is the same, after Claude Code sent a request of its own that it did not keep (it does that three minutes after a turn); the model is told to disregard that exchange. `fresh-flattened` in the middle of a session means it fell back to the lossy path. `system-prompt-missing` means Copilot billed far fewer input tokens than the system prompt alone should cost, so the model most likely never saw it; the launcher repeats it when claude exits.
+The bridge log, `logs/bridge-<date>-<time>-<port>.log`, says which path each request took. `fresh` is a new conversation, `resume` is tool results going back into a parked turn, and `continue` is a new user message on a live session. `continue-dropped-last` is the same, after Claude Code sent a request of its own that it did not keep (it does that three minutes after a turn); the model is told to disregard that exchange. `fresh-flattened` in the middle of a session means it fell back to the lossy path. A warning that a tool-less request "is not recognised as auto mode's classifier" means Claude Code probably changed the classifier's identity line, and the checks went to the small model instead of the checker. `system-prompt-missing` means Copilot billed far fewer input tokens than the system prompt alone should cost, so the model most likely never saw it; the launcher repeats it when claude exits.
 
 ### Clean-machine test in Windows Sandbox
 

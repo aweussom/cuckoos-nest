@@ -48,6 +48,13 @@ the measurements.
   on exit. The check cannot see a drop where tool definitions outweigh the
   system prompt (the main `-p` session); the auto mode classifier, with no
   tools and a ~141k-character prompt, is the canary.
+- **Auto mode's classifier runs on a `claude-` model only.** The bridge
+  sends it to `--checker-model` (default `haiku`) whatever it asks for,
+  recognised by no tools plus `CHECKER_IDENTITY`. GPT never reads the
+  cache across its one-shot sessions: 6.5 credits a check against 0.07
+  (STATUS 2026-12-06). Do not drop the prefix check to save a flag; if
+  Claude Code changes the identity line, update `CHECKER_IDENTITY` from a
+  dump (the bridge warns when a large tool-less request goes unrecognised).
 - **Answer parked tool calls in the model's order,** one at a time. The loop
   in `plan_request` says why. Do not parallelise or reorder it.
 - **The launcher has no `param()` block** and never calls `Set-Location`.

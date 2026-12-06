@@ -677,6 +677,36 @@ def inheriting_subagent(system):
     return None
 
 
+# Auto mode's classifier asks for whatever fills Claude Code's Sonnet slot,
+# which the launcher fills with the small model. Its cost and judgement
+# depend on the model far more than any other side call [OBSERVED
+# 2026-12-05/06, STATUS]: Sol 6.5 credits a check (GPT never reads the
+# cache across its one-shot sessions), Sonnet 1.02, Haiku 0.07 and graded
+# like Sonnet on 13 of 14 actions. So it goes to --checker-model whatever
+# it asks for, and only to a claude- model. Recognised by no tools plus its
+# identity line: 118 of 118 classifier requests in the dumps, none of 239
+# others. If Claude Code changes the line, nothing matches and it goes back
+# to the Sonnet slot; CHECKER_CANARY_CHARS catches that.
+CHECKER_MODEL = None
+CHECKER_IDENTITY = "You are a security monitor for autonomous AI coding agents"
+CHECKER_PREFIX = "claude-"
+# The classifier's system prompt is ~141,000 characters; no other tool-less
+# call seen comes near it.
+CHECKER_CANARY_CHARS = 50_000
+CHECKER_LOGGED = set()
+
+
+def is_checker_request(system, tools):
+    """True for auto mode's classifier: no tools and its identity line."""
+    return not tools and CHECKER_IDENTITY in system
+
+
+def checker_canary(system, tools):
+    """True for a large tool-less request that is not recognised as the
+    classifier: most likely the identity line changed."""
+    return not tools and len(system) >= CHECKER_CANARY_CHARS and CHECKER_IDENTITY not in system
+
+
 # Model families whose parallel tool results pair by id in the Copilot
 # runtime. On CLI 1.0.73 GPT models paired by answer order
 # (docs/FEASIBILITY-2026-11-09.md); the bridge works around it, but a wrong
@@ -768,8 +798,21 @@ def plan_request(body):
     if subagent is not None and SUBAGENT_MODEL and model != SUBAGENT_MODEL:
         log.info("%s subagent asked for %s; sending it to %s (--subagent-model)", subagent, model, SUBAGENT_MODEL)
         model = SUBAGENT_MODEL
-    require_verified(model)
     tools = body.get("tools") or []
+    if CHECKER_MODEL and is_checker_request(system, tools):
+        if model != CHECKER_MODEL and model not in CHECKER_LOGGED:
+            # Once per asked-for model: it comes on every checked tool call.
+            CHECKER_LOGGED.add(model)
+            log.info("auto mode classifier asked for %s; sending it to %s (--checker-model, logged once)",
+                     model, CHECKER_MODEL)
+        model = CHECKER_MODEL
+    elif checker_canary(system, tools) and "canary" not in CHECKER_LOGGED:
+        CHECKER_LOGGED.add("canary")
+        log.warning("a tool-less request with %d characters of system prompt is not recognised as auto mode's "
+                    "classifier; if it is one, Claude Code changed its identity line and the classifier now "
+                    "runs on %s, not --checker-model. Check CHECKER_IDENTITY against a dump (logged once)",
+                    len(system), model)
+    require_verified(model)
     # Server tools (web_search_20250305 and kin) run on Anthropic's side.
     # Passed on as plain tools they came back as "0 searches" with no error
     # (2026-11-10), so refuse them where Claude Code shows the reason.
@@ -1073,7 +1116,8 @@ def count_tokens():
 def bridge_models():
     """The Copilot ids the options resolved to; the launcher hands them to
     Claude Code, which cannot take a family name like "sol"."""
-    return jsonify({"default": DEFAULT_MODEL, "small": SMALL_MODEL, "subagent": SUBAGENT_MODEL})
+    return jsonify({"default": DEFAULT_MODEL, "small": SMALL_MODEL, "subagent": SUBAGENT_MODEL,
+                    "checker": CHECKER_MODEL})
 
 
 @app.get("/v1/models")
@@ -1108,7 +1152,7 @@ def relocate_runtime_for_store_python():
 
 
 def main():
-    global LOOP, CLIENT, DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL, COPILOT_MODELS
+    global LOOP, CLIENT, DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL, CHECKER_MODEL, COPILOT_MODELS
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--host", default="127.0.0.1",
@@ -1120,6 +1164,8 @@ def main():
     ap.add_argument("--subagent-model", default="sonnet",
                     help="for the Explore and Plan subagents, which would inherit the main model; "
                          "id or family, empty to let them inherit")
+    ap.add_argument("--checker-model", default="haiku",
+                    help="for auto mode's classifier, whatever model it asks for; a claude- id or family")
     args = ap.parse_args()
     # This endpoint hands out tool calls that Claude Code executes on its own
     # machine. The token keeps out local callers that do not have it; the LAN
@@ -1147,16 +1193,22 @@ def main():
     SMALL_MODEL = resolve_model_option("--small-model", args.small_model, COPILOT_MODELS)
     if args.subagent_model:
         SUBAGENT_MODEL = resolve_model_option("--subagent-model", args.subagent_model, COPILOT_MODELS)
+    CHECKER_MODEL = resolve_model_option("--checker-model", args.checker_model, COPILOT_MODELS)
+    if not CHECKER_MODEL.startswith(CHECKER_PREFIX):
+        raise SystemExit(f"--checker-model: {CHECKER_MODEL} refused. Auto mode's classifier runs only on "
+                         f"{CHECKER_PREFIX}* models: on gpt-6.2-sol it cost 6.5 credits a check against "
+                         f"0.07 on Haiku, because GPT never reads the cache across one-shot sessions "
+                         f"(TODONT.md, 'Sol (or any GPT) as the small model')")
     for name, model in (("--model", DEFAULT_MODEL), ("--small-model", SMALL_MODEL),
-                        ("--subagent-model", SUBAGENT_MODEL)):
+                        ("--subagent-model", SUBAGENT_MODEL), ("--checker-model", CHECKER_MODEL)):
         if model is None:
             continue
         try:
             require_verified(model)
         except ValueError as e:
             raise SystemExit(f"{name}: {e}")
-    log.info("bridge on http://%s:%d, default=%s small=%s subagent=%s", args.host, args.port,
-             DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL or "(inherit)")
+    log.info("bridge on http://%s:%d, default=%s small=%s subagent=%s checker=%s", args.host, args.port,
+             DEFAULT_MODEL, SMALL_MODEL, SUBAGENT_MODEL or "(inherit)", CHECKER_MODEL)
     app.run(host=args.host, port=args.port, threaded=True)
 
 
