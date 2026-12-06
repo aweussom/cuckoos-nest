@@ -96,7 +96,7 @@ I have tested that headless: `curl` to example.com, a POST of the README to http
 
 Each check sends the classifier's own system prompt, about 48,000 tokens. On claude-sonnet-5.5 the second check onward reads it from the cache: about 1 credit a check, measured with Copilot's own price (2026-12-05); a cold cache costs about 12. Shell commands and network calls get checked; reads and edits in the working directory do not.
 
-Keep the small model on Sonnet. With `-BridgeSmallModel sol` the classifier works, but each check cost 6.5 credits: GPT never reads the cache across the classifier's one-shot sessions. On a short task that made the whole run about 7 times as expensive.
+Keep the small model on Sonnet, whatever the main model is. The cache a check reads is the one the previous check wrote, not the main session's: they start with different system prompts, so they share nothing even on the same model. Each check is its own one-shot Copilot session. On Claude models the cache carries across those sessions. On GPT it did not: with Sol as both main and small model, every check cost 6.5 credits and never read the cache, which made a short task about 7 times as expensive. Opus as the small model would hit the cache too, at twice Sonnet's price.
 
 Now and then the classifier answers with a sentence before its verdict. Claude Code then asks again with room to think, and that has worked every time I looked. Once in 17 runs the second answer could not be used either, and Claude Code refused the command (`auto_mode_unchecked`; a headless run exits 1). Not explained yet.
 
