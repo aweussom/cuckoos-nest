@@ -6,7 +6,7 @@ Claude Code on GitHub Copilot models. A small local bridge that speaks Anthropic
 .\claude-copilot.ps1
 ```
 
-That starts a bridge on a free localhost port, runs `claude` against it on the newest Opus your Copilot account has, and kills the bridge when `claude` exits.
+That starts a bridge on a free localhost port, runs `claude` against it on the newest GPT Sol your Copilot account has (`-BridgeModel opus` for Opus), and kills the bridge when `claude` exits.
 
 ## Do you need this?
 
@@ -24,7 +24,7 @@ I have a Copilot plan with a monthly AI credit allowance. Most of it goes unused
 
 Copilot does not hand out raw completions. The SDK gives you an agent session. Three session options make it behave enough like a model endpoint:
 
-- `system_message` in `replace` mode, so Claude Code's system prompt replaces Copilot's.
+- `system_message` in `replace` mode, so Claude Code's system prompt replaces Copilot's. The bridge leaves out Claude Code's `x-anthropic-billing-header:` line: a system prompt that starts with it never reaches a Claude model through Copilot, with no error. Until 2026-12-03 that is what happened to every Claude model through the bridge (GPT models got the prompt).
 - `available_tools` limited to client-declared tools, so none of Copilot's own tools run.
 - Declared tools with no handler. The runtime then emits `external_tool.requested` and parks the turn until someone answers.
 
@@ -80,7 +80,7 @@ When claude exits it prints `claude --resume <id>`. That goes to Anthropic, not 
 
 Two environment variables for the bridge:
 
-- `BRIDGE_DUMP_DIR=<dir>` writes every request Claude Code sends as JSON. For debugging. The files hold your prompts and file contents.
+- `BRIDGE_DUMP_DIR=<dir>` writes every request Claude Code sends as JSON, and the bridge's reply next to it for non-streamed requests (the auto mode classifier's, among others). For debugging. The files hold your prompts and file contents.
 - `BRIDGE_ALLOW_UNVERIFIED=1` lets models through that the bridge would refuse. Do not. See Limits for why they are refused.
 
 The launcher also sets two variables for claude:
@@ -94,11 +94,15 @@ Auto mode has a separate classifier model that judges actions before they run. B
 
 I have tested that headless: `curl` to example.com, a POST of the README to httpbin and a push to a temporary branch were allowed, a force push was stopped by a deny rule in my settings. I have not seen the classifier itself block something through the bridge. One push-delete was blocked in a session on Anthropic's API and allowed through the bridge, but the second prompt asked for the delete outright, so that says little.
 
-Each check sends the classifier's own system prompt, about 48,000 tokens. The second check onward is a cache read, about 1 credit on Sonnet 5; a cold cache costs about 12. Shell commands and network calls get checked; reads and edits in the working directory do not.
+Each check sends the classifier's own system prompt, about 48,000 tokens. On claude-sonnet-5.5 the second check onward reads it from the cache: about 1 credit a check, measured with Copilot's own price (2026-12-05); a cold cache costs about 12. Shell commands and network calls get checked; reads and edits in the working directory do not.
+
+Keep the small model on Sonnet. With `-BridgeSmallModel sol` the classifier works, but each check cost 6.5 credits: GPT never reads the cache across the classifier's one-shot sessions. On a short task that made the whole run about 7 times as expensive.
+
+Now and then the classifier answers with a sentence before its verdict. Claude Code then asks again with room to think, and that has worked every time I looked. Once in 17 runs the second answer could not be used either, and Claude Code refused the command (`auto_mode_unchecked`; a headless run exits 1). Not explained yet.
 
 ## Limits
 
-- Only models that pair tool results correctly: those `check_tool_order.py` has measured ok on the CLI you run, and `claude-*` and `gpt-*` when there is no measurement. With Copilot CLI 1.0.73 (what SDK 1.0.8 bundles) the runtime paired parallel tool results on GPT models by answer order, not by call id. Answered in reverse order, gpt-6-luna and gpt-6-sol swapped the results 3 of 3 times. A wrong pairing gives the model another file's contents with no error anywhere, so I refused GPT. I was on an old SDK. On 1.0.30 (CLI 1.0.108) I have not seen a swap: gpt-6-luna 12 of 13 correct, gpt-6-sol 13 of 13, and the odd one was an incomplete answer. GPT is allowed since 2026-11-10, with one headless run with tools on gpt-6-luna behind it. Claude Code does not know the GPT model names and assumes a 200k context window. Any other model stays out until `check_tool_order.py` has measured it ok on the CLI you run, and a model it measures broken is refused whatever its name. `check_tool_order.py` re-tests it and can mail you when a verdict changes.
+- Only models that pair tool results correctly: those `check_tool_order.py` has measured ok on the CLI you run, and `claude-*` and `gpt-*` when there is no measurement. With Copilot CLI 1.0.73 (what SDK 1.0.8 bundles) the runtime paired parallel tool results on GPT models by answer order, not by call id. Answered in reverse order, gpt-6-luna and gpt-6-sol swapped the results 3 of 3 times. A wrong pairing gives the model another file's contents with no error anywhere, so I refused GPT. I was on an old SDK. On 1.0.30 (CLI 1.0.108) I have not seen a swap: gpt-6-luna 12 of 13 correct, gpt-6-sol 13 of 13, and the odd one was an incomplete answer. GPT is allowed since 2026-11-10, and Sol has been the default main model since 2026-12-04. Claude Code does not know the GPT model names and assumes a 1M context window. Any other model stays out until `check_tool_order.py` has measured it ok on the CLI you run, and a model it measures broken is refused whatever its name. `check_tool_order.py` re-tests it and can mail you when a verdict changes.
 - The bridge binds to loopback only. It hands out commands that run on your machine - do not put it on a network. The launcher makes a random token per run and the bridge refuses requests without it, so other local programs and web pages that post to 127.0.0.1 get a 401. Before 2026-11-10 there was no token.
 - Esc in the middle of a turn, `/compact` and rewind end up on a fallback path: a fresh Copilot session with the earlier conversation flattened to text. That works, but it is lossy, and I have not measured how much worse it is. It also costs more, because the whole history is written to the cache again.
 - Auto mode works only with the client-side classifier, which the launcher turns on. Run `claude` against the bridge some other way and it refuses every action it would check.
@@ -106,7 +110,7 @@ Each check sends the classifier's own system prompt, about 48,000 tokens. The se
 - I have tested it headless (`claude -p`) with tools, follow-ups and subagents, and in the interactive TUI for a few short sessions with my own `~/.claude` setup (global CLAUDE.md, skills, MCP tools loaded through ToolSearch). Not for an hour of real work yet. My hooks run (a small tab-colour tool on every prompt and tool call); one of them hit its 5 s timeout twice, which I have not tracked down. Actual MCP tool calls are untested.
 - Thinking blocks are not passed through, and reasoning effort is not forwarded.
 - I have not checked whether Copilot's terms cover this use. It is the documented SDK, but driving another vendor's harness is not what the docs describe.
-- Pinned to Copilot SDK 1.0.30 since 2026-11-10. Most of the testing below was on 1.0.8 and Claude Code 2.1.319. Both move fast. :-/
+- Pinned to Copilot SDK 1.0.35 (Copilot CLI 1.0.112) since 2026-12-03, 1.0.30 before. Some of the testing below was on 1.0.8 and Claude Code 2.1.319. Both move fast. :-/
 
 `docs/FEASIBILITY-2026-11-09.md` has the details and the numbers.
 
@@ -119,7 +123,7 @@ Copilot bills per token in AI credits, 1 credit = $0.01. From [GitHub's pricing 
 | claude-opus-5.5 | $4.00 | $0.20 | $5.00 | $20.00 |
 | claude-sonnet-5.5 | $2.00 | $0.10 | $2.50 | $10.00 |
 
-Sonnet is half price on everything, which is what `-BridgeModel claude-sonnet-5.5` is for. A cache read is a twentieth of fresh input on Opus, so a session that stays on one Copilot session is a lot cheaper than one that keeps falling back. The page does not say which plans include which models; check your own model list. Prices change, so check the page before you trust the table.
+Sonnet is half price on everything, which is what `-BridgeModel sonnet` is for. The bridge log has Copilot's own price for every call, `aiu=` on each `done` line, in credits; that is what you were actually billed. A cache read is a twentieth of fresh input on Opus, so a session that stays on one Copilot session is a lot cheaper than one that keeps falling back. The page does not say which plans include which models; check your own model list. Prices change, so check the page before you trust the table.
 
 ## Uninstall
 
@@ -141,7 +145,9 @@ The bridge reads `state.json` when it starts. It only trusts verdicts measured o
 
 There are three offline tests: `tests/test_matching.py` for how requests are matched to conversations, `tests/test_allowlist.py` for which models are let through, and `tests/test_models.py` for family names, model mapping and the Explore/Plan switch. Everything else below talks to the live Copilot runtime and spends a few AI credits per run.
 
-What I have run, on Windows 11 with Copilot SDK 1.0.8 and Claude Code 2.1.319, headless (`claude -p`) unless it says otherwise. On SDK 1.0.30 I have only run the pairing check and a headless run with parallel Reads, Edit and Bash, once on claude-opus-5.5 and once on gpt-6-luna:
+On SDK 1.0.35 (Claude Code 2.1.334), headless: the pairing check on all 9 models (all ok), runs with parallel Reads, Edits, Bash and Explore subagents, four real bug fixes on Opus and on Sol (2 runs each; Opus 8 of 8, Sol 6 of 8), and 17 auto mode runs with the classifier on Sonnet and on Sol. `STATUS.md` has the numbers.
+
+What I have run before that, on Windows 11 with Copilot SDK 1.0.8 and Claude Code 2.1.319, headless (`claude -p`) unless it says otherwise:
 
 - A bug fix in a small repo: Bash, two parallel Reads, Edit, Bash again. Passed, on gpt-6-luna, before GPT was refused. Not re-run on a Claude model.
 - A new function with tests on claude-opus-5.5, then a follow-up with `-c` that stayed on the same Copilot session. Passed.
@@ -165,7 +171,7 @@ uv run probe_tool_order.py claude-sonnet-5.5 8 reverse
 .\claude-copilot.cmd -p "Read some file and list what is in it. Do not change anything." --allowedTools Read
 ```
 
-The bridge log, `logs/bridge-<date>-<time>-<port>.log`, says which path each request took. `fresh` is a new conversation, `resume` is tool results going back into a parked turn, and `continue` is a new user message on a live session. `continue-dropped-last` is the same, after Claude Code sent a request of its own that it did not keep (it does that three minutes after a turn); the model is told to disregard that exchange. `fresh-flattened` in the middle of a session means it fell back to the lossy path.
+The bridge log, `logs/bridge-<date>-<time>-<port>.log`, says which path each request took. `fresh` is a new conversation, `resume` is tool results going back into a parked turn, and `continue` is a new user message on a live session. `continue-dropped-last` is the same, after Claude Code sent a request of its own that it did not keep (it does that three minutes after a turn); the model is told to disregard that exchange. `fresh-flattened` in the middle of a session means it fell back to the lossy path. `system-prompt-missing` means Copilot billed far fewer input tokens than the system prompt alone should cost, so the model most likely never saw it; the launcher repeats it when claude exits.
 
 ### Clean-machine test in Windows Sandbox
 

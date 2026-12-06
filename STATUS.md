@@ -1,7 +1,8 @@
 # STATUS
 
-Claude Code runs on Copilot models through `bridge.py` on `claude-opus-5.5`
-and `claude-sonnet-5.5`, headless and in the interactive TUI. The TUI has had
+Claude Code runs on Copilot models through `bridge.py` on `gpt-6.2-sol`
+(the default), `claude-opus-5.5` and `claude-sonnet-5.5`, headless and in
+the interactive TUI. The TUI has had
 a few short sessions with tools, not real work. A conversation now stays on
 one Copilot session through `/model` and mid-session tool additions.
 `install-windows.bat` has been run end to end on a clean Windows Sandbox.
